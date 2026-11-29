@@ -8,6 +8,11 @@ import (
 	"testing"
 )
 
+const (
+	defaultBranch = "main"
+	sampleTag     = "v1.2.3"
+)
+
 func commitSubject(branch string) *TargetSubject {
 	return &TargetSubject{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_COMMIT, Qualifier: branch}
 }
@@ -60,14 +65,14 @@ func TestTargetSubjectBranch(t *testing.T) {
 		subject *TargetSubject
 		want    string
 	}{
-		{nil, "main"},
-		{commitSubject(""), "main"},
+		{nil, defaultBranch},
+		{commitSubject(""), defaultBranch},
 		{commitSubject("release-1.2"), "release-1.2"},
 		{tagSubject("v*"), ""},
 		{releaseSubject(), ""},
 	}
 	for _, c := range cases {
-		if got := c.subject.Branch("main"); got != c.want {
+		if got := c.subject.Branch(defaultBranch); got != c.want {
 			t.Errorf("Branch(%v) = %q, want %q", c.subject, got, c.want)
 		}
 	}
@@ -80,11 +85,11 @@ func TestTargetSubjectMatchesTag(t *testing.T) {
 		want    bool
 	}{
 		{tagSubject(""), "anything", true},
-		{tagSubject("v*"), "v1.2.3", true},
+		{tagSubject("v*"), sampleTag, true},
 		{tagSubject("v*"), "release-1", false},
 		{tagSubject("v["), "v1", false}, // a glob Validate refuses matches nothing
-		{commitSubject(""), "v1.2.3", false},
-		{nil, "v1.2.3", false},
+		{commitSubject(""), sampleTag, false},
+		{nil, sampleTag, false},
 	}
 	for _, c := range cases {
 		if got := c.subject.MatchesTag(c.tag); got != c.want {
