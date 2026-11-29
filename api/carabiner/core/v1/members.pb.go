@@ -422,6 +422,8 @@ func (x *MemberSelector) GetLabels() *LabelSelector {
 // repository itself and its codebases; a codebase itself. A target set
 // nearer a member replaces, for that member, inherited targets with the
 // same closure key (the Go package resolves a member's effective targets).
+// An organization target carries no anchor: it reaches every member, as
+// the outermost layer of the walk.
 type TargetAnchor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// at is the anchor. Exactly one is set.

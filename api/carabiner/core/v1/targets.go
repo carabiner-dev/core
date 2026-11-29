@@ -65,8 +65,13 @@ func (a *TargetAnchor) Validate() error {
 // Contains reports whether the member is under the anchor: every member is
 // under the project, a member under the folders on its path, a repository
 // and its codebases and artifacts under the repository, a codebase or an
-// artifact under itself.
+// artifact under itself. An absent anchor is an organization target's — it
+// has no project tree to anchor in — and contains every member, as the
+// outermost layer of the walk.
 func (a *TargetAnchor) Contains(m *Member) bool {
+	if a == nil {
+		return true
+	}
 	if a.Validate() != nil {
 		return false
 	}
@@ -112,14 +117,19 @@ func (a *TargetAnchor) Key() string {
 
 // distance ranks how near an anchor that contains the member is to it:
 // the codebase or artifact itself, its repository, then the folders from
-// the deepest up, then the project. Smaller is nearer.
+// the deepest up, then the project, then the organization (an absent
+// anchor). Smaller is nearer.
 func (a *TargetAnchor) distance(m *Member) int {
 	const (
-		self       = 0
-		repository = 1
-		folders    = 2
-		project    = 1 << 30
+		self         = 0
+		repository   = 1
+		folders      = 2
+		project      = 1 << 30
+		organization = project + 1
 	)
+	if a == nil {
+		return organization
+	}
 	switch at := a.GetAt().(type) {
 	case *TargetAnchor_CodebaseId, *TargetAnchor_ArtifactId:
 		return self
@@ -170,8 +180,9 @@ func TargetReaches(t Target, m *Member) bool {
 }
 
 // EffectiveTargets resolves the targets that apply to a member, nearest
-// anchor first. Walking the member's anchors from the nearest out, the
-// targets reaching it at an anchor apply unless their closure key is
+// anchor first. Walking the member's anchors from the nearest out —
+// ending at the organization's anchorless targets, the outermost layer —
+// the targets reaching it at an anchor apply unless their closure key is
 // closed; after the anchor, their keys close, and so do the ones they
 // list in replaces (ReplacesAll closes everything and ends the walk).
 // Every target at one anchor applies, whatever its siblings close.

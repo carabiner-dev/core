@@ -83,9 +83,13 @@ func TestTargetAnchorValidateAndContains(t *testing.T) {
 		if err := bad.Validate(); !errors.Is(err, ErrInvalidTargetAnchor) {
 			t.Errorf("Validate(%v) = %v, want ErrInvalidTargetAnchor", bad, err)
 		}
-		if bad.Contains(mainRepo) {
+		if bad != nil && bad.Contains(mainRepo) {
 			t.Errorf("%v contains a member", bad)
 		}
+	}
+	// An absent anchor is an organization target's: it contains everything.
+	if !(*TargetAnchor)(nil).Contains(mainRepo) {
+		t.Error("an absent anchor should contain every member")
 	}
 	cases := []struct {
 		anchor *TargetAnchor
@@ -162,6 +166,12 @@ func TestEffectiveTargets(t *testing.T) {
 		{"a nearer policy target replaces the inherited same material", webCode, []*target{{name: "project policy", anchor: projectAnchor(), policy: "ps1"}, {name: "web policy", anchor: codebaseAnchor(cbWeb), policy: "ps1"}}, []string{"web policy"}},
 		{"replaces may name a policy key", webCode, []*target{{name: "project policy", anchor: projectAnchor(), policy: "ps1"}, {name: tWebSLSA, anchor: codebaseAnchor(cbWeb), framework: fwSLSA, replaces: []string{PolicyClosureKey("ps1")}}}, []string{tWebSLSA}},
 		{"distinct materials do not compete", webCode, []*target{{name: "project policy", anchor: projectAnchor(), policy: "ps1"}, {name: "web policy 2", anchor: codebaseAnchor(cbWeb), policy: "ps2"}}, []string{"web policy 2", "project policy"}},
+		// An organization target (no anchor) is the outermost layer: it
+		// applies after everything, a project target with its key closes
+		// it, and a whole-story target ends the walk before it.
+		{"the organization's target reaches under the project's", mainRepo, []*target{projectCRA, {name: "fleet policy", policy: "ps1"}}, []string{tProject, "fleet policy"}},
+		{"a project target closes the organization's same key", mainRepo, []*target{{name: "project policy", anchor: projectAnchor(), policy: "ps1"}, {name: "fleet policy", policy: "ps1"}}, []string{"project policy"}},
+		{"the whole story ends before the organization", webCode, []*target{{name: tWebSLSA, anchor: codebaseAnchor(cbWeb), framework: fwSLSA, replaces: []string{ReplacesAll}}, {name: "fleet policy", policy: "ps1"}}, []string{tWebSLSA}},
 		{"a selector narrows under the anchor", libRepo, []*target{{name: "libs codebases", anchor: folderAnchor("/libs"), members: &MemberSelector{Kinds: []MemberKind{MemberKind_MEMBER_KIND_CODEBASE}}, framework: fwCRA}, projectCRA}, []string{tProject}},
 		{"nothing reaches", mainRepo, []*target{libsFolderCRA}, nil},
 	}
