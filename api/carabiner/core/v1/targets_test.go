@@ -19,6 +19,10 @@ const (
 	tProject   = "project cra"
 	tOthers    = "others baseline 1"
 	tWebSLSA   = "web slsa"
+	tProjPol   = "project policy"
+	tFleetPol  = "fleet policy"
+	tWebPol    = "web policy"
+	polPS1     = "ps1"
 )
 
 // target is the resolver's view of a nomos ComplianceTarget: its
@@ -41,6 +45,7 @@ func (t *target) ClosureKey() string {
 	}
 	return t.framework
 }
+
 func projectAnchor() *TargetAnchor {
 	return &TargetAnchor{At: &TargetAnchor_Project{Project: true}}
 }
@@ -162,16 +167,16 @@ func TestEffectiveTargets(t *testing.T) {
 		{"a repository target reaches its codebase", webCode, []*target{projectCRA, {name: "main repo cra", anchor: repositoryAnchor(repoMain), framework: fwCRA}}, []string{"main repo cra"}},
 		// A policy target's controls may touch a framework; it still never
 		// closes the framework target implicitly.
-		{"a policy target leaves a framework target standing", webCode, []*target{projectCRA, {name: "web policy", anchor: codebaseAnchor(cbWeb), policy: "ps1"}}, []string{"web policy", tProject}},
-		{"a nearer policy target replaces the inherited same material", webCode, []*target{{name: "project policy", anchor: projectAnchor(), policy: "ps1"}, {name: "web policy", anchor: codebaseAnchor(cbWeb), policy: "ps1"}}, []string{"web policy"}},
-		{"replaces may name a policy key", webCode, []*target{{name: "project policy", anchor: projectAnchor(), policy: "ps1"}, {name: tWebSLSA, anchor: codebaseAnchor(cbWeb), framework: fwSLSA, replaces: []string{PolicyClosureKey("ps1")}}}, []string{tWebSLSA}},
-		{"distinct materials do not compete", webCode, []*target{{name: "project policy", anchor: projectAnchor(), policy: "ps1"}, {name: "web policy 2", anchor: codebaseAnchor(cbWeb), policy: "ps2"}}, []string{"web policy 2", "project policy"}},
+		{"a policy target leaves a framework target standing", webCode, []*target{projectCRA, {name: tWebPol, anchor: codebaseAnchor(cbWeb), policy: polPS1}}, []string{tWebPol, tProject}},
+		{"a nearer policy target replaces the inherited same material", webCode, []*target{{name: tProjPol, anchor: projectAnchor(), policy: polPS1}, {name: tWebPol, anchor: codebaseAnchor(cbWeb), policy: polPS1}}, []string{tWebPol}},
+		{"replaces may name a policy key", webCode, []*target{{name: tProjPol, anchor: projectAnchor(), policy: polPS1}, {name: tWebSLSA, anchor: codebaseAnchor(cbWeb), framework: fwSLSA, replaces: []string{PolicyClosureKey(polPS1)}}}, []string{tWebSLSA}},
+		{"distinct materials do not compete", webCode, []*target{{name: tProjPol, anchor: projectAnchor(), policy: polPS1}, {name: "web policy 2", anchor: codebaseAnchor(cbWeb), policy: "ps2"}}, []string{"web policy 2", tProjPol}},
 		// An organization target (no anchor) is the outermost layer: it
 		// applies after everything, a project target with its key closes
 		// it, and a whole-story target ends the walk before it.
-		{"the organization's target reaches under the project's", mainRepo, []*target{projectCRA, {name: "fleet policy", policy: "ps1"}}, []string{tProject, "fleet policy"}},
-		{"a project target closes the organization's same key", mainRepo, []*target{{name: "project policy", anchor: projectAnchor(), policy: "ps1"}, {name: "fleet policy", policy: "ps1"}}, []string{"project policy"}},
-		{"the whole story ends before the organization", webCode, []*target{{name: tWebSLSA, anchor: codebaseAnchor(cbWeb), framework: fwSLSA, replaces: []string{ReplacesAll}}, {name: "fleet policy", policy: "ps1"}}, []string{tWebSLSA}},
+		{"the organization's target reaches under the project's", mainRepo, []*target{projectCRA, {name: tFleetPol, policy: polPS1}}, []string{tProject, tFleetPol}},
+		{"a project target closes the organization's same key", mainRepo, []*target{{name: tProjPol, anchor: projectAnchor(), policy: polPS1}, {name: tFleetPol, policy: polPS1}}, []string{tProjPol}},
+		{"the whole story ends before the organization", webCode, []*target{{name: tWebSLSA, anchor: codebaseAnchor(cbWeb), framework: fwSLSA, replaces: []string{ReplacesAll}}, {name: tFleetPol, policy: polPS1}}, []string{tWebSLSA}},
 		{"a selector narrows under the anchor", libRepo, []*target{{name: "libs codebases", anchor: folderAnchor("/libs"), members: &MemberSelector{Kinds: []MemberKind{MemberKind_MEMBER_KIND_CODEBASE}}, framework: fwCRA}, projectCRA}, []string{tProject}},
 		{"nothing reaches", mainRepo, []*target{libsFolderCRA}, nil},
 	}
