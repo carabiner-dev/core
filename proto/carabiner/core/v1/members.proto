@@ -104,8 +104,8 @@ message MemberSelector {
 // whose contents the target reaches, and inherit it. The project contains
 // every member; a folder the members placed in it and below it; a
 // repository itself and its codebases; a codebase itself. A target set
-// nearer a member replaces, for that member, inherited targets of the same
-// framework (the Go package resolves a member's effective targets).
+// nearer a member replaces, for that member, inherited targets with the
+// same closure key (the Go package resolves a member's effective targets).
 message TargetAnchor {
 	// at is the anchor. Exactly one is set.
 	oneof at {
@@ -118,8 +118,41 @@ message TargetAnchor {
 		string repository_id = 3;
 		// codebase_id anchors on one codebase.
 		string codebase_id = 4;
-		// artifact_id anchors on one artifact a repository published: an
-		// artifact is already out, so the target asks about it as it is.
+		// artifact_id anchors on one artifact a repository published.
+		// Retired 2026-11-29: an artifact statement is a repository anchor
+		// with a release subject; stored anchors keep resolving.
 		string artifact_id = 5;
 	}
+}
+
+// TargetSubjectType is the kind of hashable subject a compliance target is
+// checked on.
+enum TargetSubjectType {
+	// Unspecified; invalid in a subject a target sets. An absent subject
+	// reads as commits of the default branch.
+	TARGET_SUBJECT_TYPE_UNSPECIFIED = 0;
+	// Every revision pushed to a branch; the subject is the commit's
+	// digest, and revision.created makes a new one.
+	TARGET_SUBJECT_TYPE_COMMIT = 1;
+	// A tag; the subject is the tagged commit's digest, and tag.created
+	// makes a new one.
+	TARGET_SUBJECT_TYPE_TAG = 2;
+	// A release; the subjects are its artifacts, one result per artifact
+	// digest, rolled up per release, evaluated when the release's
+	// artifacts are known.
+	TARGET_SUBJECT_TYPE_RELEASE = 3;
+}
+
+// TargetSubject is the hashable subjects a compliance target is checked
+// on: which digests exist, and which event makes a new one. One type per
+// target: a target wanting commits and tags is two targets. A result is
+// keyed (target, member, subject digest).
+message TargetSubject {
+	// type is the kind of subject. Required when the subject is set.
+	TargetSubjectType type = 1;
+
+	// qualifier narrows the type: for COMMIT a branch name, empty meaning
+	// the repository's default branch; for TAG a glob over tag names
+	// ("v*"), empty meaning every tag; for RELEASE it must be empty.
+	string qualifier = 2;
 }

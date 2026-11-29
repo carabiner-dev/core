@@ -14,8 +14,21 @@ import (
 var ErrInvalidTargetAnchor = errors.New("invalid target anchor")
 
 // ReplacesAll is the value in a target's replaces list that closes every
-// inherited framework: the target's anchor is the whole story.
+// inherited closure key: the target's anchor is the whole story.
 const ReplacesAll = "*"
+
+// PolicyClosureKeyPrefix marks the closure key of a target whose
+// requirement is a policy: distinct from any framework id, so a policy
+// target never implicitly closes a framework its controls touch, and a
+// framework target never closes a policy.
+const PolicyClosureKeyPrefix = "policy:"
+
+// PolicyClosureKey is the closure key of a target that requires the
+// policy material. A replaces entry may name it to close the inherited
+// policy target explicitly.
+func PolicyClosureKey(materialID string) string {
+	return PolicyClosureKeyPrefix + materialID
+}
 
 // Validate checks that the anchor names exactly one point and that a
 // folder path is well formed.
@@ -131,13 +144,18 @@ func folderDepth(path string) int {
 }
 
 // Target is a compliance target as the resolver needs it: where it is
-// set, what it narrows to under there, the framework it asks for and the
-// inherited frameworks it stands in for. nomos's ComplianceTarget
-// satisfies it.
+// set, what it narrows to under there, what requirement it stands for and
+// the inherited keys it stands in for. nomos's ComplianceTarget satisfies
+// it.
 type Target interface {
 	GetAnchor() *TargetAnchor
 	GetMembers() *MemberSelector
-	GetFrameworkId() string
+	// ClosureKey identifies what a nearer target replaces: the framework
+	// id of a framework target, PolicyClosureKey of the material for a
+	// policy target. Overlap between the kinds never closes: a policy
+	// whose controls touch a framework contributes to its grid and leaves
+	// the framework target standing.
+	ClosureKey() string
 	GetReplaces() []string
 }
 
@@ -153,9 +171,9 @@ func TargetReaches(t Target, m *Member) bool {
 
 // EffectiveTargets resolves the targets that apply to a member, nearest
 // anchor first. Walking the member's anchors from the nearest out, the
-// targets reaching it at an anchor apply unless their framework is
-// closed; after the anchor, their frameworks close, and so do the ones
-// they list in replaces (ReplacesAll closes everything and ends the walk).
+// targets reaching it at an anchor apply unless their closure key is
+// closed; after the anchor, their keys close, and so do the ones they
+// list in replaces (ReplacesAll closes everything and ends the walk).
 // Every target at one anchor applies, whatever its siblings close.
 func EffectiveTargets[T Target](m *Member, targets []T) []T {
 	byDistance := map[int][]T{}
@@ -177,11 +195,11 @@ func EffectiveTargets[T Target](m *Member, targets []T) []T {
 		var closing []string
 		all := false
 		for _, t := range byDistance[d] {
-			if closed[t.GetFrameworkId()] {
+			if closed[t.ClosureKey()] {
 				continue
 			}
 			out = append(out, t)
-			closing = append(closing, t.GetFrameworkId())
+			closing = append(closing, t.ClosureKey())
 			for _, r := range t.GetReplaces() {
 				if r == ReplacesAll {
 					all = true

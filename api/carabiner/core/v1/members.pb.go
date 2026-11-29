@@ -156,6 +156,69 @@ func (MemberKind) EnumDescriptor() ([]byte, []int) {
 	return file_carabiner_core_v1_members_proto_rawDescGZIP(), []int{1}
 }
 
+// TargetSubjectType is the kind of hashable subject a compliance target is
+// checked on.
+type TargetSubjectType int32
+
+const (
+	// Unspecified; invalid in a subject a target sets. An absent subject
+	// reads as commits of the default branch.
+	TargetSubjectType_TARGET_SUBJECT_TYPE_UNSPECIFIED TargetSubjectType = 0
+	// Every revision pushed to a branch; the subject is the commit's
+	// digest, and revision.created makes a new one.
+	TargetSubjectType_TARGET_SUBJECT_TYPE_COMMIT TargetSubjectType = 1
+	// A tag; the subject is the tagged commit's digest, and tag.created
+	// makes a new one.
+	TargetSubjectType_TARGET_SUBJECT_TYPE_TAG TargetSubjectType = 2
+	// A release; the subjects are its artifacts, one result per artifact
+	// digest, rolled up per release, evaluated when the release's
+	// artifacts are known.
+	TargetSubjectType_TARGET_SUBJECT_TYPE_RELEASE TargetSubjectType = 3
+)
+
+// Enum value maps for TargetSubjectType.
+var (
+	TargetSubjectType_name = map[int32]string{
+		0: "TARGET_SUBJECT_TYPE_UNSPECIFIED",
+		1: "TARGET_SUBJECT_TYPE_COMMIT",
+		2: "TARGET_SUBJECT_TYPE_TAG",
+		3: "TARGET_SUBJECT_TYPE_RELEASE",
+	}
+	TargetSubjectType_value = map[string]int32{
+		"TARGET_SUBJECT_TYPE_UNSPECIFIED": 0,
+		"TARGET_SUBJECT_TYPE_COMMIT":      1,
+		"TARGET_SUBJECT_TYPE_TAG":         2,
+		"TARGET_SUBJECT_TYPE_RELEASE":     3,
+	}
+)
+
+func (x TargetSubjectType) Enum() *TargetSubjectType {
+	p := new(TargetSubjectType)
+	*p = x
+	return p
+}
+
+func (x TargetSubjectType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TargetSubjectType) Descriptor() protoreflect.EnumDescriptor {
+	return file_carabiner_core_v1_members_proto_enumTypes[2].Descriptor()
+}
+
+func (TargetSubjectType) Type() protoreflect.EnumType {
+	return &file_carabiner_core_v1_members_proto_enumTypes[2]
+}
+
+func (x TargetSubjectType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TargetSubjectType.Descriptor instead.
+func (TargetSubjectType) EnumDescriptor() ([]byte, []int) {
+	return file_carabiner_core_v1_members_proto_rawDescGZIP(), []int{2}
+}
+
 // ElementRef names one end of a relationship or one member of a project.
 type ElementRef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -357,8 +420,8 @@ func (x *MemberSelector) GetLabels() *LabelSelector {
 // whose contents the target reaches, and inherit it. The project contains
 // every member; a folder the members placed in it and below it; a
 // repository itself and its codebases; a codebase itself. A target set
-// nearer a member replaces, for that member, inherited targets of the same
-// framework (the Go package resolves a member's effective targets).
+// nearer a member replaces, for that member, inherited targets with the
+// same closure key (the Go package resolves a member's effective targets).
 type TargetAnchor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// at is the anchor. Exactly one is set.
@@ -483,8 +546,9 @@ type TargetAnchor_CodebaseId struct {
 }
 
 type TargetAnchor_ArtifactId struct {
-	// artifact_id anchors on one artifact a repository published: an
-	// artifact is already out, so the target asks about it as it is.
+	// artifact_id anchors on one artifact a repository published.
+	// Retired 2026-11-29: an artifact statement is a repository anchor
+	// with a release subject; stored anchors keep resolving.
 	ArtifactId string `protobuf:"bytes,5,opt,name=artifact_id,json=artifactId,proto3,oneof"`
 }
 
@@ -497,6 +561,66 @@ func (*TargetAnchor_RepositoryId) isTargetAnchor_At() {}
 func (*TargetAnchor_CodebaseId) isTargetAnchor_At() {}
 
 func (*TargetAnchor_ArtifactId) isTargetAnchor_At() {}
+
+// TargetSubject is the hashable subjects a compliance target is checked
+// on: which digests exist, and which event makes a new one. One type per
+// target: a target wanting commits and tags is two targets. A result is
+// keyed (target, member, subject digest).
+type TargetSubject struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// type is the kind of subject. Required when the subject is set.
+	Type TargetSubjectType `protobuf:"varint,1,opt,name=type,proto3,enum=carabiner.core.v1.TargetSubjectType" json:"type,omitempty"`
+	// qualifier narrows the type: for COMMIT a branch name, empty meaning
+	// the repository's default branch; for TAG a glob over tag names
+	// ("v*"), empty meaning every tag; for RELEASE it must be empty.
+	Qualifier     string `protobuf:"bytes,2,opt,name=qualifier,proto3" json:"qualifier,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TargetSubject) Reset() {
+	*x = TargetSubject{}
+	mi := &file_carabiner_core_v1_members_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TargetSubject) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TargetSubject) ProtoMessage() {}
+
+func (x *TargetSubject) ProtoReflect() protoreflect.Message {
+	mi := &file_carabiner_core_v1_members_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TargetSubject.ProtoReflect.Descriptor instead.
+func (*TargetSubject) Descriptor() ([]byte, []int) {
+	return file_carabiner_core_v1_members_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *TargetSubject) GetType() TargetSubjectType {
+	if x != nil {
+		return x.Type
+	}
+	return TargetSubjectType_TARGET_SUBJECT_TYPE_UNSPECIFIED
+}
+
+func (x *TargetSubject) GetQualifier() string {
+	if x != nil {
+		return x.Qualifier
+	}
+	return ""
+}
 
 var File_carabiner_core_v1_members_proto protoreflect.FileDescriptor
 
@@ -525,7 +649,10 @@ const file_carabiner_core_v1_members_proto_rawDesc = "" +
 	"codebaseId\x12!\n" +
 	"\vartifact_id\x18\x05 \x01(\tH\x00R\n" +
 	"artifactIdB\x04\n" +
-	"\x02at*\xad\x01\n" +
+	"\x02at\"g\n" +
+	"\rTargetSubject\x128\n" +
+	"\x04type\x18\x01 \x01(\x0e2$.carabiner.core.v1.TargetSubjectTypeR\x04type\x12\x1c\n" +
+	"\tqualifier\x18\x02 \x01(\tR\tqualifier*\xad\x01\n" +
 	"\n" +
 	"MemberRole\x12\x1b\n" +
 	"\x17MEMBER_ROLE_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -539,7 +666,12 @@ const file_carabiner_core_v1_members_proto_rawDesc = "" +
 	"\x17MEMBER_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16MEMBER_KIND_REPOSITORY\x10\x01\x12\x18\n" +
 	"\x14MEMBER_KIND_CODEBASE\x10\x02\x12\x18\n" +
-	"\x14MEMBER_KIND_ARTIFACT\x10\x03B\xc5\x01\n" +
+	"\x14MEMBER_KIND_ARTIFACT\x10\x03*\x96\x01\n" +
+	"\x11TargetSubjectType\x12#\n" +
+	"\x1fTARGET_SUBJECT_TYPE_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aTARGET_SUBJECT_TYPE_COMMIT\x10\x01\x12\x1b\n" +
+	"\x17TARGET_SUBJECT_TYPE_TAG\x10\x02\x12\x1f\n" +
+	"\x1bTARGET_SUBJECT_TYPE_RELEASE\x10\x03B\xc5\x01\n" +
 	"\x15com.carabiner.core.v1B\fMembersProtoP\x01Z8github.com/carabiner-dev/core/api/carabiner/core/v1;core\xa2\x02\x03CCX\xaa\x02\x11Carabiner.Core.V1\xca\x02\x11Carabiner\\Core\\V1\xe2\x02\x1dCarabiner\\Core\\V1\\GPBMetadata\xea\x02\x13Carabiner::Core::V1b\x06proto3"
 
 var (
@@ -554,25 +686,28 @@ func file_carabiner_core_v1_members_proto_rawDescGZIP() []byte {
 	return file_carabiner_core_v1_members_proto_rawDescData
 }
 
-var file_carabiner_core_v1_members_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_carabiner_core_v1_members_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_carabiner_core_v1_members_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_carabiner_core_v1_members_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_carabiner_core_v1_members_proto_goTypes = []any{
 	(MemberRole)(0),        // 0: carabiner.core.v1.MemberRole
 	(MemberKind)(0),        // 1: carabiner.core.v1.MemberKind
-	(*ElementRef)(nil),     // 2: carabiner.core.v1.ElementRef
-	(*MemberSelector)(nil), // 3: carabiner.core.v1.MemberSelector
-	(*TargetAnchor)(nil),   // 4: carabiner.core.v1.TargetAnchor
-	(*LabelSelector)(nil),  // 5: carabiner.core.v1.LabelSelector
+	(TargetSubjectType)(0), // 2: carabiner.core.v1.TargetSubjectType
+	(*ElementRef)(nil),     // 3: carabiner.core.v1.ElementRef
+	(*MemberSelector)(nil), // 4: carabiner.core.v1.MemberSelector
+	(*TargetAnchor)(nil),   // 5: carabiner.core.v1.TargetAnchor
+	(*TargetSubject)(nil),  // 6: carabiner.core.v1.TargetSubject
+	(*LabelSelector)(nil),  // 7: carabiner.core.v1.LabelSelector
 }
 var file_carabiner_core_v1_members_proto_depIdxs = []int32{
 	0, // 0: carabiner.core.v1.MemberSelector.roles:type_name -> carabiner.core.v1.MemberRole
 	1, // 1: carabiner.core.v1.MemberSelector.kinds:type_name -> carabiner.core.v1.MemberKind
-	5, // 2: carabiner.core.v1.MemberSelector.labels:type_name -> carabiner.core.v1.LabelSelector
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	7, // 2: carabiner.core.v1.MemberSelector.labels:type_name -> carabiner.core.v1.LabelSelector
+	2, // 3: carabiner.core.v1.TargetSubject.type:type_name -> carabiner.core.v1.TargetSubjectType
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_carabiner_core_v1_members_proto_init() }
@@ -598,8 +733,8 @@ func file_carabiner_core_v1_members_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_carabiner_core_v1_members_proto_rawDesc), len(file_carabiner_core_v1_members_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   3,
+			NumEnums:      3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
