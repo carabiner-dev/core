@@ -690,6 +690,11 @@ enum SubjectRole {
 	// The related subject is the release the origin (an artifact) was
 	// published under.
 	SUBJECT_ROLE_IN_RELEASE = 13;
+	// The related subject is an artifact the origin (a release) publishes.
+	// A release may carry several, and not necessarily all of its own:
+	// each is also its own artifact.published event, the inverse of
+	// SUBJECT_ROLE_IN_RELEASE.
+	SUBJECT_ROLE_PUBLISHED_ARTIFACT = 14;
 }
 
 // ChangeState is the lifecycle state of a change (pull/merge request).
