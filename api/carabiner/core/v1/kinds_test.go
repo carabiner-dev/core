@@ -5,6 +5,7 @@ package core
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -66,12 +67,13 @@ func TestLookupEventKindAndSubjects(t *testing.T) {
 	if kind.Yields(SubjectKind{Type: SubjectType_SUBJECT_TYPE_PIPELINE_RUN}) {
 		t.Error("a pipeline run is yielded by a tag event")
 	}
-	// A merged change yields the merge revision; a created one does not.
+	// The neighborhood is the subject's: every change kind yields the merge
+	// revision, which an event of a change not merged simply does not carry.
 	merge := SubjectKind{Type: SubjectType_SUBJECT_TYPE_REVISION, Role: SubjectRole_SUBJECT_ROLE_MERGE}
 	merged, _ := LookupEventKind(&EventType{Subject: SubjectType_SUBJECT_TYPE_CHANGE, Predicate: Predicate_PREDICATE_MERGED})
 	created, _ := LookupEventKind(&EventType{Subject: SubjectType_SUBJECT_TYPE_CHANGE, Predicate: Predicate_PREDICATE_CREATED})
-	if !merged.Yields(merge) || created.Yields(merge) {
-		t.Error("the merge revision is yielded by the wrong change kinds")
+	if !merged.Yields(merge) || !created.Yields(merge) {
+		t.Error("the merge revision is not yielded by every change kind")
 	}
 
 	if _, ok := LookupEventKind(&EventType{Subject: SubjectType_SUBJECT_TYPE_REVISION, Predicate: Predicate_PREDICATE_MERGED}); ok {
@@ -104,12 +106,17 @@ func TestArtifactKinds(t *testing.T) {
 			t.Errorf("artifact.published does not yield %v", s)
 		}
 	}
-	if published.Yields(SubjectKind{Type: SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Role: SubjectRole_SUBJECT_ROLE_PRODUCED_BY}) {
-		t.Error("artifact.published yields the producing run; only packaged does")
-	}
+	// Packaged and published are the same artifact: both relate to the run
+	// that produced it and to the release it was published under, whichever
+	// of them an event carries.
 	packaged, _ := LookupEventKind(&EventType{Subject: SubjectType_SUBJECT_TYPE_ARTIFACT, Predicate: Predicate_PREDICATE_PACKAGED})
-	if !packaged.Yields(SubjectKind{Type: SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Role: SubjectRole_SUBJECT_ROLE_PRODUCED_BY}) {
-		t.Error("artifact.packaged does not yield the producing run")
+	for _, s := range []SubjectKind{
+		{Type: SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Role: SubjectRole_SUBJECT_ROLE_PRODUCED_BY},
+		{Type: SubjectType_SUBJECT_TYPE_RELEASE, Role: SubjectRole_SUBJECT_ROLE_IN_RELEASE},
+	} {
+		if !packaged.Yields(s) || !published.Yields(s) {
+			t.Errorf("the artifact kinds do not both yield %v", s)
+		}
 	}
 
 	// The names render as CDEvents spells them.
@@ -150,20 +157,21 @@ func TestReleaseKind(t *testing.T) {
 	if !ok {
 		t.Fatal("release.created is not a kind")
 	}
-	// A release relates to its repository, the tag it is cut at and the
-	// revision the tag points to; its artifacts are their own events.
+	// A release relates to its repository, the tag it is cut at, the
+	// revision the tag points to and the artifacts it publishes.
 	for _, s := range []SubjectKind{
 		{Type: SubjectType_SUBJECT_TYPE_RELEASE},
 		{Type: SubjectType_SUBJECT_TYPE_REPOSITORY, Role: SubjectRole_SUBJECT_ROLE_IN_REPOSITORY},
 		{Type: SubjectType_SUBJECT_TYPE_TAG, Role: SubjectRole_SUBJECT_ROLE_RELEASED_AS},
 		{Type: SubjectType_SUBJECT_TYPE_REVISION, Role: SubjectRole_SUBJECT_ROLE_TAGGED},
+		{Type: SubjectType_SUBJECT_TYPE_ARTIFACT, Role: SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT},
 	} {
 		if !created.Yields(s) {
 			t.Errorf("release.created does not yield %v", s)
 		}
 	}
-	if created.Yields(SubjectKind{Type: SubjectType_SUBJECT_TYPE_ARTIFACT, Role: SubjectRole_SUBJECT_ROLE_IN_RELEASE}) {
-		t.Error("release.created yields artifacts; they reach the release from their own events")
+	if got := SubjectRoleName(SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT); got != "publishedArtifact" {
+		t.Errorf("role name = %q", got)
 	}
 	// A published artifact names the release it was published under.
 	published, _ := LookupEventKind(&EventType{Subject: SubjectType_SUBJECT_TYPE_ARTIFACT, Predicate: Predicate_PREDICATE_PUBLISHED})
@@ -188,8 +196,88 @@ func TestReleaseKind(t *testing.T) {
 	if err := ValidateEvent(event); err != nil {
 		t.Errorf("a well-formed release.created is refused: %v", err)
 	}
+	// It may carry artifacts it publishes, several in the one role.
+	event.Related = append(event.Related,
+		&RelatedSubject{Role: SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT, Type: SubjectType_SUBJECT_TYPE_ARTIFACT, Descriptor_: &ResourceDescriptor{Name: "widgets-linux-amd64"}},
+		&RelatedSubject{Role: SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT, Type: SubjectType_SUBJECT_TYPE_ARTIFACT, Descriptor_: &ResourceDescriptor{Name: "widgets-darwin-arm64"}},
+	)
+	if err := ValidateEvent(event); err != nil {
+		t.Errorf("a release.created with its artifacts is refused: %v", err)
+	}
 	if got := event.ObjectRef().Canonical(); got != "release:"+releaseTag {
 		t.Errorf("ref = %q", got)
+	}
+}
+
+// What a rule may attest over is decided by the event's subject: the thing
+// itself and what else the event is about, never what only places it.
+func TestAttestableSubjects(t *testing.T) {
+	own := func(t SubjectType) SubjectKind { return SubjectKind{Type: t} }
+	rev := func(r SubjectRole) SubjectKind { return SubjectKind{Type: SubjectType_SUBJECT_TYPE_REVISION, Role: r} }
+	releasedAs := SubjectKind{Type: SubjectType_SUBJECT_TYPE_TAG, Role: SubjectRole_SUBJECT_ROLE_RELEASED_AS}
+	want := map[SubjectType][]SubjectKind{
+		SubjectType_SUBJECT_TYPE_REVISION: {own(SubjectType_SUBJECT_TYPE_REVISION)},
+		SubjectType_SUBJECT_TYPE_TAG:      {own(SubjectType_SUBJECT_TYPE_TAG), rev(SubjectRole_SUBJECT_ROLE_TAGGED)},
+		SubjectType_SUBJECT_TYPE_RELEASE: {
+			own(SubjectType_SUBJECT_TYPE_RELEASE), releasedAs, rev(SubjectRole_SUBJECT_ROLE_TAGGED),
+			{Type: SubjectType_SUBJECT_TYPE_ARTIFACT, Role: SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT},
+		},
+		SubjectType_SUBJECT_TYPE_PIPELINE_RUN: {own(SubjectType_SUBJECT_TYPE_PIPELINE_RUN), rev(SubjectRole_SUBJECT_ROLE_HEAD)},
+		SubjectType_SUBJECT_TYPE_CHANGE:       {own(SubjectType_SUBJECT_TYPE_CHANGE), rev(SubjectRole_SUBJECT_ROLE_HEAD), rev(SubjectRole_SUBJECT_ROLE_MERGE)},
+		SubjectType_SUBJECT_TYPE_ARTIFACT:     {own(SubjectType_SUBJECT_TYPE_ARTIFACT), rev(SubjectRole_SUBJECT_ROLE_BUILT_FROM), releasedAs},
+	}
+	seen := map[SubjectType]bool{}
+	for _, k := range EventKinds() {
+		key := SubjectTypeName(k.Subject) + "." + PredicateName(k.Predicate)
+		seen[k.Subject] = true
+		// Every kind of a subject offers the same choice.
+		if got := k.Attestable(); !slices.Equal(got, want[k.Subject]) {
+			t.Errorf("%s attests %v, want %v", key, got, want[k.Subject])
+		}
+		for _, s := range k.Attestable() {
+			// What is attestable is yielded, and is never the repository
+			// or a branch.
+			if !k.Yields(s) || !k.Attests(s) {
+				t.Errorf("%s attests %v without yielding it", key, s)
+			}
+			if s.Type == SubjectType_SUBJECT_TYPE_REPOSITORY || s.Type == SubjectType_SUBJECT_TYPE_BRANCH {
+				t.Errorf("%s attests over %v, which only places the event", key, s)
+			}
+		}
+	}
+	if len(seen) != len(want) {
+		t.Errorf("the catalog has %d subjects, the test knows %d", len(seen), len(want))
+	}
+
+	push := &EventType{Subject: SubjectType_SUBJECT_TYPE_REVISION, Predicate: Predicate_PREDICATE_CREATED}
+	if err := ValidateSubjectSelection(push); err != nil {
+		t.Errorf("no subjects: %v", err)
+	}
+	if err := ValidateSubjectSelection(push, own(SubjectType_SUBJECT_TYPE_REVISION)); err != nil {
+		t.Errorf("the commit of a push: %v", err)
+	}
+	var refused *UnattestableSubjectError
+	// A push yields its repository, as context only.
+	err := ValidateSubjectSelection(push, SubjectKind{Type: SubjectType_SUBJECT_TYPE_REPOSITORY, Role: SubjectRole_SUBJECT_ROLE_IN_REPOSITORY})
+	if !errors.As(err, &refused) || refused.Error() != "a rule on revision.created cannot attest over the repository in role inRepository; it can attest over the revision" {
+		t.Errorf("the repository of a push: %v", err)
+	}
+	// A tag is no subject of a push at all.
+	err = ValidateSubjectSelection(push, own(SubjectType_SUBJECT_TYPE_TAG))
+	if !errors.As(err, &refused) || refused.Error() != "a rule on revision.created cannot attest over a tag as its own subject; it can attest over the revision" {
+		t.Errorf("a tag on a push: %v", err)
+	}
+	release := &EventType{Subject: SubjectType_SUBJECT_TYPE_RELEASE, Predicate: Predicate_PREDICATE_CREATED}
+	if err := ValidateSubjectSelection(release, want[SubjectType_SUBJECT_TYPE_RELEASE]...); err != nil {
+		t.Errorf("everything a release offers: %v", err)
+	}
+	err = ValidateSubjectSelection(release, rev(SubjectRole_SUBJECT_ROLE_HEAD))
+	if !errors.As(err, &refused) || refused.Error() != "a rule on release.created cannot attest over the revision in role head; it can attest over the release, releasedAs tag, tagged revision, publishedArtifact artifact" {
+		t.Errorf("a head revision on a release: %v", err)
+	}
+	var unknown *UnknownEventKindError
+	if err := ValidateSubjectSelection(&EventType{Subject: SubjectType_SUBJECT_TYPE_BRANCH, Predicate: Predicate_PREDICATE_CREATED}); !errors.As(err, &unknown) {
+		t.Errorf("unknown kind: %v", err)
 	}
 }
 

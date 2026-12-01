@@ -507,6 +507,11 @@ const (
 	// The related subject is the release the origin (an artifact) was
 	// published under.
 	SubjectRole_SUBJECT_ROLE_IN_RELEASE SubjectRole = 13
+	// The related subject is an artifact the origin (a release) publishes.
+	// A release may carry several, and not necessarily all of its own:
+	// each is also its own artifact.published event, the inverse of
+	// SUBJECT_ROLE_IN_RELEASE.
+	SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT SubjectRole = 14
 )
 
 // Enum value maps for SubjectRole.
@@ -526,22 +531,24 @@ var (
 		11: "SUBJECT_ROLE_BUILT_FROM",
 		12: "SUBJECT_ROLE_RELEASED_AS",
 		13: "SUBJECT_ROLE_IN_RELEASE",
+		14: "SUBJECT_ROLE_PUBLISHED_ARTIFACT",
 	}
 	SubjectRole_value = map[string]int32{
-		"SUBJECT_ROLE_UNSPECIFIED":   0,
-		"SUBJECT_ROLE_IN_REPOSITORY": 1,
-		"SUBJECT_ROLE_ON_BRANCH":     2,
-		"SUBJECT_ROLE_SOURCE_BRANCH": 3,
-		"SUBJECT_ROLE_TARGET_BRANCH": 4,
-		"SUBJECT_ROLE_HEAD":          5,
-		"SUBJECT_ROLE_BASE":          6,
-		"SUBJECT_ROLE_PARENT":        7,
-		"SUBJECT_ROLE_MERGE":         8,
-		"SUBJECT_ROLE_TAGGED":        9,
-		"SUBJECT_ROLE_PRODUCED_BY":   10,
-		"SUBJECT_ROLE_BUILT_FROM":    11,
-		"SUBJECT_ROLE_RELEASED_AS":   12,
-		"SUBJECT_ROLE_IN_RELEASE":    13,
+		"SUBJECT_ROLE_UNSPECIFIED":        0,
+		"SUBJECT_ROLE_IN_REPOSITORY":      1,
+		"SUBJECT_ROLE_ON_BRANCH":          2,
+		"SUBJECT_ROLE_SOURCE_BRANCH":      3,
+		"SUBJECT_ROLE_TARGET_BRANCH":      4,
+		"SUBJECT_ROLE_HEAD":               5,
+		"SUBJECT_ROLE_BASE":               6,
+		"SUBJECT_ROLE_PARENT":             7,
+		"SUBJECT_ROLE_MERGE":              8,
+		"SUBJECT_ROLE_TAGGED":             9,
+		"SUBJECT_ROLE_PRODUCED_BY":        10,
+		"SUBJECT_ROLE_BUILT_FROM":         11,
+		"SUBJECT_ROLE_RELEASED_AS":        12,
+		"SUBJECT_ROLE_IN_RELEASE":         13,
+		"SUBJECT_ROLE_PUBLISHED_ARTIFACT": 14,
 	}
 )
 
@@ -2744,7 +2751,7 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x0fACTOR_TYPE_USER\x10\x01\x12\x12\n" +
 	"\x0eACTOR_TYPE_BOT\x10\x02\x12\x12\n" +
 	"\x0eACTOR_TYPE_APP\x10\x03\x12\x1e\n" +
-	"\x1aACTOR_TYPE_SERVICE_ACCOUNT\x10\x04*\x95\x03\n" +
+	"\x1aACTOR_TYPE_SERVICE_ACCOUNT\x10\x04*\xba\x03\n" +
 	"\vSubjectRole\x12\x1c\n" +
 	"\x18SUBJECT_ROLE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aSUBJECT_ROLE_IN_REPOSITORY\x10\x01\x12\x1a\n" +
@@ -2760,7 +2767,8 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x12\x1b\n" +
 	"\x17SUBJECT_ROLE_BUILT_FROM\x10\v\x12\x1c\n" +
 	"\x18SUBJECT_ROLE_RELEASED_AS\x10\f\x12\x1b\n" +
-	"\x17SUBJECT_ROLE_IN_RELEASE\x10\r*\x8c\x01\n" +
+	"\x17SUBJECT_ROLE_IN_RELEASE\x10\r\x12#\n" +
+	"\x1fSUBJECT_ROLE_PUBLISHED_ARTIFACT\x10\x0e*\x8c\x01\n" +
 	"\vChangeState\x12\x1c\n" +
 	"\x18CHANGE_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CHANGE_STATE_OPEN\x10\x01\x12\x16\n" +

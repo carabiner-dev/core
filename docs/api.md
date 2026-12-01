@@ -261,30 +261,41 @@ created, queued, started, finished, merged, …). An event carries one
 principal `Subject` of that type with its full data, and `related` subjects:
 coordinate-only descriptors of the objects reachable from it, each in a
 `SubjectRole` (`inRepository`, `onBranch`, `head`, `base`, `tagged`,
-`merge`, `builtFrom`, `producedBy`, `releasedAs`, `inRelease`, …). An attester chooses what to sign over by selecting from the
+`merge`, `builtFrom`, `producedBy`, `releasedAs`, `inRelease`, `publishedArtifact`, …). An attester chooses what to sign over by selecting from the
 principal and the related subjects.
 
 ### Event kinds
 
 Not every subject and predicate form an event, and each event carries a
-fixed neighborhood. The catalog of **event kinds** (`kinds.go`) is the
-contract between the system links that build events and the consumers that
-select subjects from them: a link emits an event of a kind with the related
-subjects the kind lists (any of them may be absent), and a rule may only
-ask for subjects the kind yields. A kind yields its principal subject (its
-subject type, in the unspecified role) and every related subject (type and
-role).
+neighborhood. The catalog of **event kinds** (`kinds.go`) is the contract
+between the system links that build events and the consumers that select
+subjects from them: a link emits an event of a kind with the related
+subjects the kind lists, and a rule may only attest over the subjects the
+kind offers.
 
-| Kind | Related subjects (role → type) |
-|------|--------------------------------|
-| revision.created | inRepository → repository, onBranch → branch |
-| tag.created | inRepository → repository, tagged → revision |
-| release.created | inRepository → repository, releasedAs → tag, tagged → revision |
-| pipelineRun.queued / started / finished | inRepository → repository, head → revision |
-| change.created / updated / reviewed / abandoned | inRepository → repository, head → revision, base → revision, sourceBranch → branch, targetBranch → branch |
-| change.merged | the change kinds' subjects, plus merge → revision |
-| artifact.packaged | inRepository → repository, builtFrom → revision, producedBy → pipelineRun |
-| artifact.published | inRepository → repository, builtFrom → revision, releasedAs → tag, inRelease → release |
+**The neighborhood belongs to the subject, not to the predicate**
+(2026-11-30): every event about a change relates to the same things,
+whatever happened to it, so the catalog is kept by subject and the kinds
+are each subject's predicates. It says what connects to what, which is
+what guides what gets built; it is not a promise that an event carries all
+of it. A related subject may be absent because it does not exist (a change
+not merged has no merge revision, a nightly artifact no release) or
+because its producer does not attach it yet (a release's artifacts).
+
+A kind **yields** its principal subject (its subject type, in the
+unspecified role) and every related subject (type and role). Of those, a
+rule may **attest** over the principal and the related subjects the event
+is about; the ones that only place it (its repository, its branches) or
+say where it came from are context, yielded and never attestable.
+
+| Subject | Predicates | Related subjects (role → type) | A rule may attest over |
+|---------|------------|--------------------------------|------------------------|
+| revision | created | inRepository → repository, onBranch → branch | the revision |
+| tag | created | inRepository → repository, tagged → revision | the tag, tagged → revision |
+| release | created | inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact | the release, releasedAs → tag, tagged → revision, publishedArtifact → artifact |
+| pipelineRun | queued, started, finished | inRepository → repository, head → revision | the run, head → revision |
+| change | created, updated, reviewed, merged, abandoned | inRepository → repository, head → revision, base → revision, sourceBranch → branch, targetBranch → branch, merge → revision | the change, head → revision, merge → revision |
+| artifact | packaged, published | inRepository → repository, builtFrom → revision, producedBy → pipelineRun, releasedAs → tag, inRelease → release | the artifact, builtFrom → revision, releasedAs → tag |
 
 An **artifact** (the CDEvents subject; `Artifact` in the proto) is a product
 of a repository: a binary, a package, an image, known by its content
@@ -298,7 +309,10 @@ publication cut at a tag, addressed by the tag's name, with the moment it
 is cut as `release.created`, the tag riding along as `releasedAs` and the
 tagged revision as `tagged`. Its artifacts are their own published events,
 each naming the release as `inRelease`, since assets arrive after the
-release is cut. The platform's model of artifacts is `docs/artifacts` in
+release is cut; the release relates to them too, as `publishedArtifact`
+(as many as it carries, not held to be all of them), so a rule on a
+release can attest over its artifacts. An artifact need not belong to a
+release at all. The platform's model of artifacts is `docs/artifacts` in
 the platform repo.
 
 A related subject's `ResourceDescriptor` names the object for humans
@@ -313,6 +327,10 @@ coordinates to that identity.
 Go helpers: `EventKinds()` lists the catalog in a stable order;
 `LookupEventKind(type)` finds a kind; `kind.Subjects()` lists what it yields
 as `SubjectKind{Type, Role}` values and `kind.Yields(subject)` checks one;
+`kind.Attestable()` lists what a rule on it may attest over and
+`kind.Attests(subject)` checks one; `ValidateSubjectSelection(type,
+subjects...)` refuses a rule's subjects its event does not offer
+(`UnattestableSubjectError`, which names what the kind does offer);
 `ValidateEvent(event)` refuses an event whose type is not a kind, whose
 related subjects its kind does not list, whose related repository has no
 `id`, or whose artifact subject has no digest (`UnknownEventKindError`,
