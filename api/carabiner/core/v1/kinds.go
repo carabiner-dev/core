@@ -5,6 +5,7 @@ package core
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -66,7 +67,18 @@ var (
 	builtFrom         = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_BUILT_FROM, Type: SubjectType_SUBJECT_TYPE_REVISION, Attestable: true}
 	releasedAs        = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_RELEASED_AS, Type: SubjectType_SUBJECT_TYPE_TAG, Attestable: true}
 	publishedArtifact = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT, Type: SubjectType_SUBJECT_TYPE_ARTIFACT, Attestable: true}
+
+	// about is a subject of an attestation's statement, as the statement
+	// has it. Its type claims nothing of what it is: a receiver infers
+	// that.
+	about = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_ABOUT, Type: SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR, Attestable: true}
 )
+
+// MaxAboutSubjects is how many subjects of an attestation an event carries
+// as related subjects, at most. An attestation may have hundreds; past the
+// limit a producer leaves the rest out, and the attestation subject's
+// subject_count tells there are more.
+const MaxAboutSubjects = 64
 
 // subjectEvents is what the platform says about one subject type: the
 // neighborhood every event about it has, and the things that happen to it,
@@ -126,6 +138,15 @@ var eventSubjects = []subjectEvents{
 		subject:    SubjectType_SUBJECT_TYPE_ARTIFACT,
 		related:    []RelatedKind{inRepository, builtFrom, producedBy, releasedAs, inRelease},
 		predicates: []Predicate{Predicate_PREDICATE_PACKAGED, Predicate_PREDICATE_PUBLISHED},
+	},
+	// An attestation received by the platform (carabiner extension): the
+	// repository it was received for and what its statement says it is
+	// about, as the statement says it. The event tells what arrived, not
+	// what it means.
+	{
+		subject:    SubjectType_SUBJECT_TYPE_ATTESTATION,
+		related:    []RelatedKind{inRepository, about},
+		predicates: []Predicate{Predicate_PREDICATE_RECEIVED},
 	},
 }
 
@@ -260,7 +281,10 @@ func (k EventKind) Yields(s SubjectKind) bool {
 // repository must carry its platform identity (descriptor id): consumers
 // route and authorize by it, never by the repository's name. An artifact
 // subject must carry its digest: it is the artifact's identity, what
-// evidence is looked up by and what sightings are deduped on.
+// evidence is looked up by and what sightings are deduped on. A subject
+// carried by its descriptor alone must have a digest too, which is all that
+// identifies it, and no inline content; an event carries at most
+// MaxAboutSubjects of them.
 func ValidateEvent(e *Event) error {
 	kind, ok := LookupEventKind(e.GetType())
 	if !ok {
@@ -269,6 +293,7 @@ func ValidateEvent(e *Event) error {
 	if kind.Subject == SubjectType_SUBJECT_TYPE_ARTIFACT && e.GetSubject() != nil && len(e.GetSubject().GetArtifact().GetDigest()) == 0 {
 		return &MissingDigestError{Kind: kind}
 	}
+	descriptors := 0
 	for _, rel := range e.GetRelated() {
 		s := SubjectKind{Type: rel.GetType(), Role: rel.GetRole()}
 		if s.Role == SubjectRole_SUBJECT_ROLE_UNSPECIFIED || !kind.Yields(s) {
@@ -277,8 +302,35 @@ func ValidateEvent(e *Event) error {
 		if s.Type == SubjectType_SUBJECT_TYPE_REPOSITORY && rel.GetDescriptor_().GetId() == "" {
 			return &MissingIdentityError{Kind: kind, Subject: s}
 		}
+		if s.Type == SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR {
+			descriptors++
+			switch {
+			case len(rel.GetDescriptor_().GetDigest()) == 0:
+				return &InvalidDescriptorError{Kind: kind, Subject: s, Reason: "has no digest"}
+			case len(rel.GetDescriptor_().GetContent()) > 0:
+				return &InvalidDescriptorError{Kind: kind, Subject: s, Reason: "carries inline content"}
+			case descriptors > MaxAboutSubjects:
+				return &InvalidDescriptorError{
+					Kind: kind, Subject: s, Reason: "is one more than the " + strconv.Itoa(MaxAboutSubjects) + " an event carries",
+				}
+			}
+		}
 	}
 	return nil
+}
+
+// InvalidDescriptorError says a related subject carried by its descriptor
+// alone is not one an event may carry: it has no digest, it brings inline
+// content, or there are more of them than an event takes.
+type InvalidDescriptorError struct {
+	Kind    EventKind
+	Subject SubjectKind
+	Reason  string
+}
+
+func (e *InvalidDescriptorError) Error() string {
+	return "event kind " + SubjectTypeName(e.Kind.Subject) + "." + PredicateName(e.Kind.Predicate) +
+		": the " + SubjectTypeName(e.Subject.Type) + " subject in role " + SubjectRoleName(e.Subject.Role) + " " + e.Reason
 }
 
 // MissingIdentityError says a related subject that must carry its platform

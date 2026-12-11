@@ -57,6 +57,15 @@ const (
 	// A named publication of artifacts cut at a tag: a release (carabiner
 	// extension).
 	SubjectType_SUBJECT_TYPE_RELEASE SubjectType = 10
+	// An attestation received by the platform (carabiner extension).
+	SubjectType_SUBJECT_TYPE_ATTESTATION SubjectType = 11
+	// A resource known by its descriptor alone (carabiner extension): a
+	// name, a location, digests, and nothing said of what kind of thing it
+	// is. It is the type of a subject its event cannot tell the kind of,
+	// such as the subjects of an attestation; whoever receives it infers
+	// that, by its own rules. It is only ever a related subject, and has no
+	// object reference.
+	SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR SubjectType = 12
 )
 
 // Enum value maps for SubjectType.
@@ -73,19 +82,23 @@ var (
 		8:  "SUBJECT_TYPE_TAG",
 		9:  "SUBJECT_TYPE_ARTIFACT",
 		10: "SUBJECT_TYPE_RELEASE",
+		11: "SUBJECT_TYPE_ATTESTATION",
+		12: "SUBJECT_TYPE_RESOURCE_DESCRIPTOR",
 	}
 	SubjectType_value = map[string]int32{
-		"SUBJECT_TYPE_UNSPECIFIED":  0,
-		"SUBJECT_TYPE_PIPELINE_RUN": 1,
-		"SUBJECT_TYPE_TASK_RUN":     2,
-		"SUBJECT_TYPE_REPOSITORY":   3,
-		"SUBJECT_TYPE_BRANCH":       4,
-		"SUBJECT_TYPE_CHANGE":       5,
-		"SUBJECT_TYPE_STEP_RUN":     6,
-		"SUBJECT_TYPE_REVISION":     7,
-		"SUBJECT_TYPE_TAG":          8,
-		"SUBJECT_TYPE_ARTIFACT":     9,
-		"SUBJECT_TYPE_RELEASE":      10,
+		"SUBJECT_TYPE_UNSPECIFIED":         0,
+		"SUBJECT_TYPE_PIPELINE_RUN":        1,
+		"SUBJECT_TYPE_TASK_RUN":            2,
+		"SUBJECT_TYPE_REPOSITORY":          3,
+		"SUBJECT_TYPE_BRANCH":              4,
+		"SUBJECT_TYPE_CHANGE":              5,
+		"SUBJECT_TYPE_STEP_RUN":            6,
+		"SUBJECT_TYPE_REVISION":            7,
+		"SUBJECT_TYPE_TAG":                 8,
+		"SUBJECT_TYPE_ARTIFACT":            9,
+		"SUBJECT_TYPE_RELEASE":             10,
+		"SUBJECT_TYPE_ATTESTATION":         11,
+		"SUBJECT_TYPE_RESOURCE_DESCRIPTOR": 12,
 	}
 )
 
@@ -150,6 +163,9 @@ const (
 	// The subject (an artifact) was made available somewhere (CDEvents
 	// artifact.published).
 	Predicate_PREDICATE_PUBLISHED Predicate = 12
+	// The subject (an attestation) was received by the platform (carabiner
+	// extension).
+	Predicate_PREDICATE_RECEIVED Predicate = 13
 )
 
 // Enum value maps for Predicate.
@@ -168,6 +184,7 @@ var (
 		10: "PREDICATE_UPDATED",
 		11: "PREDICATE_PACKAGED",
 		12: "PREDICATE_PUBLISHED",
+		13: "PREDICATE_RECEIVED",
 	}
 	Predicate_value = map[string]int32{
 		"PREDICATE_UNSPECIFIED": 0,
@@ -183,6 +200,7 @@ var (
 		"PREDICATE_UPDATED":     10,
 		"PREDICATE_PACKAGED":    11,
 		"PREDICATE_PUBLISHED":   12,
+		"PREDICATE_RECEIVED":    13,
 	}
 )
 
@@ -512,6 +530,12 @@ const (
 	// each is also its own artifact.published event, the inverse of
 	// SUBJECT_ROLE_IN_RELEASE.
 	SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT SubjectRole = 14
+	// The related subject is something the origin (an attestation) is
+	// about: a subject of its statement, carried as the statement has it,
+	// without inline content. It is what the attestation's author says it
+	// covers: not checked, and not held to belong to the repository the
+	// attestation was received for.
+	SubjectRole_SUBJECT_ROLE_ABOUT SubjectRole = 15
 )
 
 // Enum value maps for SubjectRole.
@@ -532,6 +556,7 @@ var (
 		12: "SUBJECT_ROLE_RELEASED_AS",
 		13: "SUBJECT_ROLE_IN_RELEASE",
 		14: "SUBJECT_ROLE_PUBLISHED_ARTIFACT",
+		15: "SUBJECT_ROLE_ABOUT",
 	}
 	SubjectRole_value = map[string]int32{
 		"SUBJECT_ROLE_UNSPECIFIED":        0,
@@ -549,6 +574,7 @@ var (
 		"SUBJECT_ROLE_RELEASED_AS":        12,
 		"SUBJECT_ROLE_IN_RELEASE":         13,
 		"SUBJECT_ROLE_PUBLISHED_ARTIFACT": 14,
+		"SUBJECT_ROLE_ABOUT":              15,
 	}
 )
 
@@ -843,6 +869,7 @@ type Subject struct {
 	//	*Subject_Tag
 	//	*Subject_Artifact
 	//	*Subject_Release
+	//	*Subject_Attestation
 	Data          isSubject_Data `protobuf_oneof:"data"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -989,6 +1016,15 @@ func (x *Subject) GetRelease() *Release {
 	return nil
 }
 
+func (x *Subject) GetAttestation() *Attestation {
+	if x != nil {
+		if x, ok := x.Data.(*Subject_Attestation); ok {
+			return x.Attestation
+		}
+	}
+	return nil
+}
+
 type isSubject_Data interface {
 	isSubject_Data()
 }
@@ -1045,6 +1081,12 @@ type Subject_Release struct {
 	Release *Release `protobuf:"bytes,19,opt,name=release,proto3,oneof"`
 }
 
+type Subject_Attestation struct {
+	// attestation is an attestation received by the platform (carabiner
+	// extension). Its id is the one its store gave it.
+	Attestation *Attestation `protobuf:"bytes,20,opt,name=attestation,proto3,oneof"`
+}
+
 func (*Subject_PipelineRun) isSubject_Data() {}
 
 func (*Subject_TaskRun) isSubject_Data() {}
@@ -1064,6 +1106,8 @@ func (*Subject_Tag) isSubject_Data() {}
 func (*Subject_Artifact) isSubject_Data() {}
 
 func (*Subject_Release) isSubject_Data() {}
+
+func (*Subject_Attestation) isSubject_Data() {}
 
 // PipelineRun is a single execution of a pipeline (e.g. a GitHub Actions
 // workflow run). It references its declared catalog Pipeline; the revision it
@@ -2100,6 +2144,116 @@ func (x *Release) GetAuthor() *Actor {
 	return nil
 }
 
+// Attestation is an attestation the platform received: evidence stored for a
+// repository by someone allowed to. CDEvents has no subject for one; the
+// platform adds it as a carabiner extension, so that evidence arriving is an
+// event of its own, attestation.received.
+//
+// The subject says what arrived and no more: where it is, the type of its
+// predicate and who signed it. It does not say what the attestation means.
+// What the attestation is about travels as related subjects in the ABOUT
+// role, one per subject of its statement and as the statement has them: a
+// receiver decides what each is (a commit, an artifact) by its own rules,
+// from the descriptor, the predicate type or the predicate itself, which it
+// reads with the coordinates here. The subject's id is the attestation's id
+// in its store.
+type Attestation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// predicate_type is the type of the attestation's predicate.
+	PredicateType string `protobuf:"bytes,10,opt,name=predicate_type,json=predicateType,proto3" json:"predicate_type,omitempty"`
+	// signers are the identities that signed the attestation, as its store
+	// verified them. Empty when it verified none.
+	Signers []string `protobuf:"bytes,11,rep,name=signers,proto3" json:"signers,omitempty"`
+	// organization is the handle of the organization whose store received
+	// the attestation.
+	Organization string `protobuf:"bytes,12,opt,name=organization,proto3" json:"organization,omitempty"`
+	// namespace is the namespace of the store it was received in (e.g.
+	// "repository:acme/github/acme-gh/widgets").
+	Namespace string `protobuf:"bytes,13,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	// digest is the digest of the attestation as it was stored, keyed by
+	// algorithm: of the attestation itself, not of what it is about.
+	Digest map[string]string `protobuf:"bytes,14,rep,name=digest,proto3" json:"digest,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// subject_count is how many subjects the attestation's statement has.
+	// An event carries a limited number of them as related subjects; a
+	// count above the ones it carries says some were left out, which the
+	// attestation itself has.
+	SubjectCount  int32 `protobuf:"varint,15,opt,name=subject_count,json=subjectCount,proto3" json:"subject_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Attestation) Reset() {
+	*x = Attestation{}
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Attestation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Attestation) ProtoMessage() {}
+
+func (x *Attestation) ProtoReflect() protoreflect.Message {
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Attestation.ProtoReflect.Descriptor instead.
+func (*Attestation) Descriptor() ([]byte, []int) {
+	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *Attestation) GetPredicateType() string {
+	if x != nil {
+		return x.PredicateType
+	}
+	return ""
+}
+
+func (x *Attestation) GetSigners() []string {
+	if x != nil {
+		return x.Signers
+	}
+	return nil
+}
+
+func (x *Attestation) GetOrganization() string {
+	if x != nil {
+		return x.Organization
+	}
+	return ""
+}
+
+func (x *Attestation) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *Attestation) GetDigest() map[string]string {
+	if x != nil {
+		return x.Digest
+	}
+	return nil
+}
+
+func (x *Attestation) GetSubjectCount() int32 {
+	if x != nil {
+		return x.SubjectCount
+	}
+	return 0
+}
+
 // RelatedSubject is one node in the origin's neighborhood: a subject reachable
 // from the principal subject, carried as a coordinate-only descriptor so an
 // attester can select it and promote it to an attestation subject. It carries no
@@ -2120,7 +2274,7 @@ type RelatedSubject struct {
 
 func (x *RelatedSubject) Reset() {
 	*x = RelatedSubject{}
-	mi := &file_carabiner_core_v1_events_proto_msgTypes[12]
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2132,7 +2286,7 @@ func (x *RelatedSubject) String() string {
 func (*RelatedSubject) ProtoMessage() {}
 
 func (x *RelatedSubject) ProtoReflect() protoreflect.Message {
-	mi := &file_carabiner_core_v1_events_proto_msgTypes[12]
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2145,7 +2299,7 @@ func (x *RelatedSubject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelatedSubject.ProtoReflect.Descriptor instead.
 func (*RelatedSubject) Descriptor() ([]byte, []int) {
-	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{12}
+	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RelatedSubject) GetRole() SubjectRole {
@@ -2190,7 +2344,7 @@ type ObjectRef struct {
 
 func (x *ObjectRef) Reset() {
 	*x = ObjectRef{}
-	mi := &file_carabiner_core_v1_events_proto_msgTypes[13]
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2202,7 +2356,7 @@ func (x *ObjectRef) String() string {
 func (*ObjectRef) ProtoMessage() {}
 
 func (x *ObjectRef) ProtoReflect() protoreflect.Message {
-	mi := &file_carabiner_core_v1_events_proto_msgTypes[13]
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2215,7 +2369,7 @@ func (x *ObjectRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObjectRef.ProtoReflect.Descriptor instead.
 func (*ObjectRef) Descriptor() ([]byte, []int) {
-	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{13}
+	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ObjectRef) GetType() SubjectType {
@@ -2251,7 +2405,7 @@ type Reference struct {
 
 func (x *Reference) Reset() {
 	*x = Reference{}
-	mi := &file_carabiner_core_v1_events_proto_msgTypes[14]
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2263,7 +2417,7 @@ func (x *Reference) String() string {
 func (*Reference) ProtoMessage() {}
 
 func (x *Reference) ProtoReflect() protoreflect.Message {
-	mi := &file_carabiner_core_v1_events_proto_msgTypes[14]
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2276,7 +2430,7 @@ func (x *Reference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reference.ProtoReflect.Descriptor instead.
 func (*Reference) Descriptor() ([]byte, []int) {
-	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{14}
+	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Reference) GetId() string {
@@ -2324,7 +2478,7 @@ type Actor struct {
 
 func (x *Actor) Reset() {
 	*x = Actor{}
-	mi := &file_carabiner_core_v1_events_proto_msgTypes[15]
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2336,7 +2490,7 @@ func (x *Actor) String() string {
 func (*Actor) ProtoMessage() {}
 
 func (x *Actor) ProtoReflect() protoreflect.Message {
-	mi := &file_carabiner_core_v1_events_proto_msgTypes[15]
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2349,7 +2503,7 @@ func (x *Actor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Actor.ProtoReflect.Descriptor instead.
 func (*Actor) Descriptor() ([]byte, []int) {
-	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{15}
+	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Actor) GetId() string {
@@ -2430,7 +2584,7 @@ type ResourceDescriptor struct {
 
 func (x *ResourceDescriptor) Reset() {
 	*x = ResourceDescriptor{}
-	mi := &file_carabiner_core_v1_events_proto_msgTypes[16]
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2442,7 +2596,7 @@ func (x *ResourceDescriptor) String() string {
 func (*ResourceDescriptor) ProtoMessage() {}
 
 func (x *ResourceDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_carabiner_core_v1_events_proto_msgTypes[16]
+	mi := &file_carabiner_core_v1_events_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2455,7 +2609,7 @@ func (x *ResourceDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceDescriptor.ProtoReflect.Descriptor instead.
 func (*ResourceDescriptor) Descriptor() ([]byte, []int) {
-	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{16}
+	return file_carabiner_core_v1_events_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ResourceDescriptor) GetName() string {
@@ -2533,7 +2687,7 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x05value:\x028\x01\"\x81\x01\n" +
 	"\tEventType\x128\n" +
 	"\asubject\x18\x01 \x01(\x0e2\x1e.carabiner.core.v1.SubjectTypeR\asubject\x12:\n" +
-	"\tpredicate\x18\x02 \x01(\x0e2\x1c.carabiner.core.v1.PredicateR\tpredicate\"\xf5\x04\n" +
+	"\tpredicate\x18\x02 \x01(\x0e2\x1c.carabiner.core.v1.PredicateR\tpredicate\"\xb9\x05\n" +
 	"\aSubject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12C\n" +
@@ -2549,7 +2703,8 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\brevision\x18\x10 \x01(\v2\x1b.carabiner.core.v1.RevisionH\x00R\brevision\x12*\n" +
 	"\x03tag\x18\x11 \x01(\v2\x16.carabiner.core.v1.TagH\x00R\x03tag\x129\n" +
 	"\bartifact\x18\x12 \x01(\v2\x1b.carabiner.core.v1.ArtifactH\x00R\bartifact\x126\n" +
-	"\arelease\x18\x13 \x01(\v2\x1a.carabiner.core.v1.ReleaseH\x00R\areleaseB\x06\n" +
+	"\arelease\x18\x13 \x01(\v2\x1a.carabiner.core.v1.ReleaseH\x00R\arelease\x12B\n" +
+	"\vattestation\x18\x14 \x01(\v2\x1e.carabiner.core.v1.AttestationH\x00R\vattestationB\x06\n" +
 	"\x04data\"\xd3\x05\n" +
 	"\vPipelineRun\x12#\n" +
 	"\rpipeline_name\x18\x01 \x01(\tR\fpipelineName\x12\x10\n" +
@@ -2662,7 +2817,18 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\vexternal_id\x18\n" +
 	" \x01(\tR\n" +
 	"externalId\x120\n" +
-	"\x06author\x18\v \x01(\v2\x18.carabiner.core.v1.ActorR\x06author\"\xbf\x01\n" +
+	"\x06author\x18\v \x01(\v2\x18.carabiner.core.v1.ActorR\x06author\"\xb4\x02\n" +
+	"\vAttestation\x12%\n" +
+	"\x0epredicate_type\x18\n" +
+	" \x01(\tR\rpredicateType\x12\x18\n" +
+	"\asigners\x18\v \x03(\tR\asigners\x12\"\n" +
+	"\forganization\x18\f \x01(\tR\forganization\x12\x1c\n" +
+	"\tnamespace\x18\r \x01(\tR\tnamespace\x12B\n" +
+	"\x06digest\x18\x0e \x03(\v2*.carabiner.core.v1.Attestation.DigestEntryR\x06digest\x12#\n" +
+	"\rsubject_count\x18\x0f \x01(\x05R\fsubjectCount\x1a9\n" +
+	"\vDigestEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xbf\x01\n" +
 	"\x0eRelatedSubject\x122\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x1e.carabiner.core.v1.SubjectRoleR\x04role\x122\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x1e.carabiner.core.v1.SubjectTypeR\x04type\x12E\n" +
@@ -2696,7 +2862,7 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x02id\x18\b \x01(\tR\x02id\x1a9\n" +
 	"\vDigestEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xb5\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xf9\x02\n" +
 	"\vSubjectType\x12\x1c\n" +
 	"\x18SUBJECT_TYPE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SUBJECT_TYPE_PIPELINE_RUN\x10\x01\x12\x19\n" +
@@ -2709,7 +2875,9 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x10SUBJECT_TYPE_TAG\x10\b\x12\x19\n" +
 	"\x15SUBJECT_TYPE_ARTIFACT\x10\t\x12\x18\n" +
 	"\x14SUBJECT_TYPE_RELEASE\x10\n" +
-	"*\xc0\x02\n" +
+	"\x12\x1c\n" +
+	"\x18SUBJECT_TYPE_ATTESTATION\x10\v\x12$\n" +
+	" SUBJECT_TYPE_RESOURCE_DESCRIPTOR\x10\f*\xd8\x02\n" +
 	"\tPredicate\x12\x19\n" +
 	"\x15PREDICATE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10PREDICATE_QUEUED\x10\x01\x12\x15\n" +
@@ -2724,7 +2892,8 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x11PREDICATE_UPDATED\x10\n" +
 	"\x12\x16\n" +
 	"\x12PREDICATE_PACKAGED\x10\v\x12\x17\n" +
-	"\x13PREDICATE_PUBLISHED\x10\f*o\n" +
+	"\x13PREDICATE_PUBLISHED\x10\f\x12\x16\n" +
+	"\x12PREDICATE_RECEIVED\x10\r*o\n" +
 	"\tRunStatus\x12\x1a\n" +
 	"\x16RUN_STATUS_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11RUN_STATUS_QUEUED\x10\x01\x12\x16\n" +
@@ -2751,7 +2920,7 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x0fACTOR_TYPE_USER\x10\x01\x12\x12\n" +
 	"\x0eACTOR_TYPE_BOT\x10\x02\x12\x12\n" +
 	"\x0eACTOR_TYPE_APP\x10\x03\x12\x1e\n" +
-	"\x1aACTOR_TYPE_SERVICE_ACCOUNT\x10\x04*\xba\x03\n" +
+	"\x1aACTOR_TYPE_SERVICE_ACCOUNT\x10\x04*\xd2\x03\n" +
 	"\vSubjectRole\x12\x1c\n" +
 	"\x18SUBJECT_ROLE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aSUBJECT_ROLE_IN_REPOSITORY\x10\x01\x12\x1a\n" +
@@ -2768,7 +2937,8 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x17SUBJECT_ROLE_BUILT_FROM\x10\v\x12\x1c\n" +
 	"\x18SUBJECT_ROLE_RELEASED_AS\x10\f\x12\x1b\n" +
 	"\x17SUBJECT_ROLE_IN_RELEASE\x10\r\x12#\n" +
-	"\x1fSUBJECT_ROLE_PUBLISHED_ARTIFACT\x10\x0e*\x8c\x01\n" +
+	"\x1fSUBJECT_ROLE_PUBLISHED_ARTIFACT\x10\x0e\x12\x16\n" +
+	"\x12SUBJECT_ROLE_ABOUT\x10\x0f*\x8c\x01\n" +
 	"\vChangeState\x12\x1c\n" +
 	"\x18CHANGE_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CHANGE_STATE_OPEN\x10\x01\x12\x16\n" +
@@ -2790,7 +2960,7 @@ func file_carabiner_core_v1_events_proto_rawDescGZIP() []byte {
 }
 
 var file_carabiner_core_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_carabiner_core_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_carabiner_core_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_carabiner_core_v1_events_proto_goTypes = []any{
 	(SubjectType)(0),              // 0: carabiner.core.v1.SubjectType
 	(Predicate)(0),                // 1: carabiner.core.v1.Predicate
@@ -2812,79 +2982,83 @@ var file_carabiner_core_v1_events_proto_goTypes = []any{
 	(*Tag)(nil),                   // 17: carabiner.core.v1.Tag
 	(*Artifact)(nil),              // 18: carabiner.core.v1.Artifact
 	(*Release)(nil),               // 19: carabiner.core.v1.Release
-	(*RelatedSubject)(nil),        // 20: carabiner.core.v1.RelatedSubject
-	(*ObjectRef)(nil),             // 21: carabiner.core.v1.ObjectRef
-	(*Reference)(nil),             // 22: carabiner.core.v1.Reference
-	(*Actor)(nil),                 // 23: carabiner.core.v1.Actor
-	(*ResourceDescriptor)(nil),    // 24: carabiner.core.v1.ResourceDescriptor
-	nil,                           // 25: carabiner.core.v1.Event.SystemDataEntry
-	nil,                           // 26: carabiner.core.v1.Artifact.DigestEntry
-	nil,                           // 27: carabiner.core.v1.ResourceDescriptor.DigestEntry
-	(*timestamppb.Timestamp)(nil), // 28: google.protobuf.Timestamp
-	(*Repository)(nil),            // 29: carabiner.core.v1.Repository
-	(*structpb.Struct)(nil),       // 30: google.protobuf.Struct
+	(*Attestation)(nil),           // 20: carabiner.core.v1.Attestation
+	(*RelatedSubject)(nil),        // 21: carabiner.core.v1.RelatedSubject
+	(*ObjectRef)(nil),             // 22: carabiner.core.v1.ObjectRef
+	(*Reference)(nil),             // 23: carabiner.core.v1.Reference
+	(*Actor)(nil),                 // 24: carabiner.core.v1.Actor
+	(*ResourceDescriptor)(nil),    // 25: carabiner.core.v1.ResourceDescriptor
+	nil,                           // 26: carabiner.core.v1.Event.SystemDataEntry
+	nil,                           // 27: carabiner.core.v1.Artifact.DigestEntry
+	nil,                           // 28: carabiner.core.v1.Attestation.DigestEntry
+	nil,                           // 29: carabiner.core.v1.ResourceDescriptor.DigestEntry
+	(*timestamppb.Timestamp)(nil), // 30: google.protobuf.Timestamp
+	(*Repository)(nil),            // 31: carabiner.core.v1.Repository
+	(*structpb.Struct)(nil),       // 32: google.protobuf.Struct
 }
 var file_carabiner_core_v1_events_proto_depIdxs = []int32{
 	9,  // 0: carabiner.core.v1.Event.type:type_name -> carabiner.core.v1.EventType
-	28, // 1: carabiner.core.v1.Event.timestamp:type_name -> google.protobuf.Timestamp
+	30, // 1: carabiner.core.v1.Event.timestamp:type_name -> google.protobuf.Timestamp
 	10, // 2: carabiner.core.v1.Event.subject:type_name -> carabiner.core.v1.Subject
-	20, // 3: carabiner.core.v1.Event.related:type_name -> carabiner.core.v1.RelatedSubject
-	25, // 4: carabiner.core.v1.Event.system_data:type_name -> carabiner.core.v1.Event.SystemDataEntry
+	21, // 3: carabiner.core.v1.Event.related:type_name -> carabiner.core.v1.RelatedSubject
+	26, // 4: carabiner.core.v1.Event.system_data:type_name -> carabiner.core.v1.Event.SystemDataEntry
 	0,  // 5: carabiner.core.v1.EventType.subject:type_name -> carabiner.core.v1.SubjectType
 	1,  // 6: carabiner.core.v1.EventType.predicate:type_name -> carabiner.core.v1.Predicate
 	11, // 7: carabiner.core.v1.Subject.pipeline_run:type_name -> carabiner.core.v1.PipelineRun
 	12, // 8: carabiner.core.v1.Subject.task_run:type_name -> carabiner.core.v1.TaskRun
 	13, // 9: carabiner.core.v1.Subject.step_run:type_name -> carabiner.core.v1.StepRun
-	29, // 10: carabiner.core.v1.Subject.repository:type_name -> carabiner.core.v1.Repository
+	31, // 10: carabiner.core.v1.Subject.repository:type_name -> carabiner.core.v1.Repository
 	14, // 11: carabiner.core.v1.Subject.branch:type_name -> carabiner.core.v1.Branch
 	15, // 12: carabiner.core.v1.Subject.change:type_name -> carabiner.core.v1.Change
 	16, // 13: carabiner.core.v1.Subject.revision:type_name -> carabiner.core.v1.Revision
 	17, // 14: carabiner.core.v1.Subject.tag:type_name -> carabiner.core.v1.Tag
 	18, // 15: carabiner.core.v1.Subject.artifact:type_name -> carabiner.core.v1.Artifact
 	19, // 16: carabiner.core.v1.Subject.release:type_name -> carabiner.core.v1.Release
-	3,  // 17: carabiner.core.v1.PipelineRun.outcome:type_name -> carabiner.core.v1.Outcome
-	2,  // 18: carabiner.core.v1.PipelineRun.status:type_name -> carabiner.core.v1.RunStatus
-	4,  // 19: carabiner.core.v1.PipelineRun.conclusion:type_name -> carabiner.core.v1.Conclusion
-	23, // 20: carabiner.core.v1.PipelineRun.triggered_by:type_name -> carabiner.core.v1.Actor
-	28, // 21: carabiner.core.v1.PipelineRun.created_at:type_name -> google.protobuf.Timestamp
-	28, // 22: carabiner.core.v1.PipelineRun.started_at:type_name -> google.protobuf.Timestamp
-	28, // 23: carabiner.core.v1.PipelineRun.completed_at:type_name -> google.protobuf.Timestamp
-	22, // 24: carabiner.core.v1.PipelineRun.pipeline:type_name -> carabiner.core.v1.Reference
-	3,  // 25: carabiner.core.v1.TaskRun.outcome:type_name -> carabiner.core.v1.Outcome
-	2,  // 26: carabiner.core.v1.TaskRun.status:type_name -> carabiner.core.v1.RunStatus
-	22, // 27: carabiner.core.v1.TaskRun.pipeline_run:type_name -> carabiner.core.v1.Reference
-	28, // 28: carabiner.core.v1.TaskRun.started_at:type_name -> google.protobuf.Timestamp
-	28, // 29: carabiner.core.v1.TaskRun.completed_at:type_name -> google.protobuf.Timestamp
-	22, // 30: carabiner.core.v1.TaskRun.task:type_name -> carabiner.core.v1.Reference
-	3,  // 31: carabiner.core.v1.StepRun.outcome:type_name -> carabiner.core.v1.Outcome
-	2,  // 32: carabiner.core.v1.StepRun.status:type_name -> carabiner.core.v1.RunStatus
-	22, // 33: carabiner.core.v1.StepRun.task_run:type_name -> carabiner.core.v1.Reference
-	28, // 34: carabiner.core.v1.StepRun.started_at:type_name -> google.protobuf.Timestamp
-	28, // 35: carabiner.core.v1.StepRun.completed_at:type_name -> google.protobuf.Timestamp
-	22, // 36: carabiner.core.v1.StepRun.step:type_name -> carabiner.core.v1.Reference
-	23, // 37: carabiner.core.v1.Change.author:type_name -> carabiner.core.v1.Actor
-	7,  // 38: carabiner.core.v1.Change.state:type_name -> carabiner.core.v1.ChangeState
-	23, // 39: carabiner.core.v1.Change.merged_by:type_name -> carabiner.core.v1.Actor
-	23, // 40: carabiner.core.v1.Revision.author:type_name -> carabiner.core.v1.Actor
-	23, // 41: carabiner.core.v1.Revision.committer:type_name -> carabiner.core.v1.Actor
-	28, // 42: carabiner.core.v1.Revision.authored_at:type_name -> google.protobuf.Timestamp
-	28, // 43: carabiner.core.v1.Revision.committed_at:type_name -> google.protobuf.Timestamp
-	23, // 44: carabiner.core.v1.Tag.tagger:type_name -> carabiner.core.v1.Actor
-	26, // 45: carabiner.core.v1.Artifact.digest:type_name -> carabiner.core.v1.Artifact.DigestEntry
-	23, // 46: carabiner.core.v1.Release.author:type_name -> carabiner.core.v1.Actor
-	6,  // 47: carabiner.core.v1.RelatedSubject.role:type_name -> carabiner.core.v1.SubjectRole
-	0,  // 48: carabiner.core.v1.RelatedSubject.type:type_name -> carabiner.core.v1.SubjectType
-	24, // 49: carabiner.core.v1.RelatedSubject.descriptor:type_name -> carabiner.core.v1.ResourceDescriptor
-	0,  // 50: carabiner.core.v1.ObjectRef.type:type_name -> carabiner.core.v1.SubjectType
-	5,  // 51: carabiner.core.v1.Actor.type:type_name -> carabiner.core.v1.ActorType
-	27, // 52: carabiner.core.v1.ResourceDescriptor.digest:type_name -> carabiner.core.v1.ResourceDescriptor.DigestEntry
-	30, // 53: carabiner.core.v1.ResourceDescriptor.annotations:type_name -> google.protobuf.Struct
-	30, // 54: carabiner.core.v1.Event.SystemDataEntry.value:type_name -> google.protobuf.Struct
-	55, // [55:55] is the sub-list for method output_type
-	55, // [55:55] is the sub-list for method input_type
-	55, // [55:55] is the sub-list for extension type_name
-	55, // [55:55] is the sub-list for extension extendee
-	0,  // [0:55] is the sub-list for field type_name
+	20, // 17: carabiner.core.v1.Subject.attestation:type_name -> carabiner.core.v1.Attestation
+	3,  // 18: carabiner.core.v1.PipelineRun.outcome:type_name -> carabiner.core.v1.Outcome
+	2,  // 19: carabiner.core.v1.PipelineRun.status:type_name -> carabiner.core.v1.RunStatus
+	4,  // 20: carabiner.core.v1.PipelineRun.conclusion:type_name -> carabiner.core.v1.Conclusion
+	24, // 21: carabiner.core.v1.PipelineRun.triggered_by:type_name -> carabiner.core.v1.Actor
+	30, // 22: carabiner.core.v1.PipelineRun.created_at:type_name -> google.protobuf.Timestamp
+	30, // 23: carabiner.core.v1.PipelineRun.started_at:type_name -> google.protobuf.Timestamp
+	30, // 24: carabiner.core.v1.PipelineRun.completed_at:type_name -> google.protobuf.Timestamp
+	23, // 25: carabiner.core.v1.PipelineRun.pipeline:type_name -> carabiner.core.v1.Reference
+	3,  // 26: carabiner.core.v1.TaskRun.outcome:type_name -> carabiner.core.v1.Outcome
+	2,  // 27: carabiner.core.v1.TaskRun.status:type_name -> carabiner.core.v1.RunStatus
+	23, // 28: carabiner.core.v1.TaskRun.pipeline_run:type_name -> carabiner.core.v1.Reference
+	30, // 29: carabiner.core.v1.TaskRun.started_at:type_name -> google.protobuf.Timestamp
+	30, // 30: carabiner.core.v1.TaskRun.completed_at:type_name -> google.protobuf.Timestamp
+	23, // 31: carabiner.core.v1.TaskRun.task:type_name -> carabiner.core.v1.Reference
+	3,  // 32: carabiner.core.v1.StepRun.outcome:type_name -> carabiner.core.v1.Outcome
+	2,  // 33: carabiner.core.v1.StepRun.status:type_name -> carabiner.core.v1.RunStatus
+	23, // 34: carabiner.core.v1.StepRun.task_run:type_name -> carabiner.core.v1.Reference
+	30, // 35: carabiner.core.v1.StepRun.started_at:type_name -> google.protobuf.Timestamp
+	30, // 36: carabiner.core.v1.StepRun.completed_at:type_name -> google.protobuf.Timestamp
+	23, // 37: carabiner.core.v1.StepRun.step:type_name -> carabiner.core.v1.Reference
+	24, // 38: carabiner.core.v1.Change.author:type_name -> carabiner.core.v1.Actor
+	7,  // 39: carabiner.core.v1.Change.state:type_name -> carabiner.core.v1.ChangeState
+	24, // 40: carabiner.core.v1.Change.merged_by:type_name -> carabiner.core.v1.Actor
+	24, // 41: carabiner.core.v1.Revision.author:type_name -> carabiner.core.v1.Actor
+	24, // 42: carabiner.core.v1.Revision.committer:type_name -> carabiner.core.v1.Actor
+	30, // 43: carabiner.core.v1.Revision.authored_at:type_name -> google.protobuf.Timestamp
+	30, // 44: carabiner.core.v1.Revision.committed_at:type_name -> google.protobuf.Timestamp
+	24, // 45: carabiner.core.v1.Tag.tagger:type_name -> carabiner.core.v1.Actor
+	27, // 46: carabiner.core.v1.Artifact.digest:type_name -> carabiner.core.v1.Artifact.DigestEntry
+	24, // 47: carabiner.core.v1.Release.author:type_name -> carabiner.core.v1.Actor
+	28, // 48: carabiner.core.v1.Attestation.digest:type_name -> carabiner.core.v1.Attestation.DigestEntry
+	6,  // 49: carabiner.core.v1.RelatedSubject.role:type_name -> carabiner.core.v1.SubjectRole
+	0,  // 50: carabiner.core.v1.RelatedSubject.type:type_name -> carabiner.core.v1.SubjectType
+	25, // 51: carabiner.core.v1.RelatedSubject.descriptor:type_name -> carabiner.core.v1.ResourceDescriptor
+	0,  // 52: carabiner.core.v1.ObjectRef.type:type_name -> carabiner.core.v1.SubjectType
+	5,  // 53: carabiner.core.v1.Actor.type:type_name -> carabiner.core.v1.ActorType
+	29, // 54: carabiner.core.v1.ResourceDescriptor.digest:type_name -> carabiner.core.v1.ResourceDescriptor.DigestEntry
+	32, // 55: carabiner.core.v1.ResourceDescriptor.annotations:type_name -> google.protobuf.Struct
+	32, // 56: carabiner.core.v1.Event.SystemDataEntry.value:type_name -> google.protobuf.Struct
+	57, // [57:57] is the sub-list for method output_type
+	57, // [57:57] is the sub-list for method input_type
+	57, // [57:57] is the sub-list for extension type_name
+	57, // [57:57] is the sub-list for extension extendee
+	0,  // [0:57] is the sub-list for field type_name
 }
 
 func init() { file_carabiner_core_v1_events_proto_init() }
@@ -2904,6 +3078,7 @@ func file_carabiner_core_v1_events_proto_init() {
 		(*Subject_Tag)(nil),
 		(*Subject_Artifact)(nil),
 		(*Subject_Release)(nil),
+		(*Subject_Attestation)(nil),
 	}
 	file_carabiner_core_v1_events_proto_msgTypes[3].OneofWrappers = []any{}
 	file_carabiner_core_v1_events_proto_msgTypes[5].OneofWrappers = []any{}
@@ -2914,7 +3089,7 @@ func file_carabiner_core_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_carabiner_core_v1_events_proto_rawDesc), len(file_carabiner_core_v1_events_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   20,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
