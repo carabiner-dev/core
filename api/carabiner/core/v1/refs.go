@@ -91,11 +91,15 @@ func (e *Event) ObjectRef() *ObjectRef {
 // ObjectRef returns the reference of a related subject, identified from its
 // descriptor by kind: a revision by its gitCommit digest, a repository by its
 // URI, anything else by its name (with the URI as a fallback). Nil when the
-// descriptor identifies nothing.
+// descriptor identifies nothing, and for a subject carried by its descriptor
+// alone: it is not known to be an object of any kind, so nothing is indexed
+// by it. Whoever decides what it is refers to it as that.
 func (r *RelatedSubject) ObjectRef() *ObjectRef {
 	d := r.GetDescriptor_()
 	var candidates []string
 	switch r.GetType() { //nolint:exhaustive // every other kind takes the default naming
+	case SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR:
+		return nil
 	case SubjectType_SUBJECT_TYPE_REVISION:
 		candidates = []string{d.GetDigest()[DigestGitCommit], d.GetName()}
 	case SubjectType_SUBJECT_TYPE_REPOSITORY:

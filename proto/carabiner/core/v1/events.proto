@@ -114,6 +114,10 @@ message Subject {
 		// release is a named publication of a repository's artifacts cut at a
 		// tag (carabiner extension). Its id is the tag's name.
 		Release release = 19;
+
+		// attestation is an attestation received by the platform (carabiner
+		// extension). Its id is the one its store gave it.
+		Attestation attestation = 20;
 	}
 }
 
@@ -414,6 +418,46 @@ message Release {
 	Actor author = 11;
 }
 
+// Attestation is an attestation the platform received: evidence stored for a
+// repository by someone allowed to. CDEvents has no subject for one; the
+// platform adds it as a carabiner extension, so that evidence arriving is an
+// event of its own, attestation.received.
+//
+// The subject says what arrived and no more: where it is, the type of its
+// predicate and who signed it. It does not say what the attestation means.
+// What the attestation is about travels as related subjects in the ABOUT
+// role, one per subject of its statement and as the statement has them: a
+// receiver decides what each is (a commit, an artifact) by its own rules,
+// from the descriptor, the predicate type or the predicate itself, which it
+// reads with the coordinates here. The subject's id is the attestation's id
+// in its store.
+message Attestation {
+	// predicate_type is the type of the attestation's predicate.
+	string predicate_type = 10;
+
+	// signers are the identities that signed the attestation, as its store
+	// verified them. Empty when it verified none.
+	repeated string signers = 11;
+
+	// organization is the handle of the organization whose store received
+	// the attestation.
+	string organization = 12;
+
+	// namespace is the namespace of the store it was received in (e.g.
+	// "repository:acme/github/acme-gh/widgets").
+	string namespace = 13;
+
+	// digest is the digest of the attestation as it was stored, keyed by
+	// algorithm: of the attestation itself, not of what it is about.
+	map<string, string> digest = 14;
+
+	// subject_count is how many subjects the attestation's statement has.
+	// An event carries a limited number of them as related subjects; a
+	// count above the ones it carries says some were left out, which the
+	// attestation itself has.
+	int32 subject_count = 15;
+}
+
 // RelatedSubject is one node in the origin's neighborhood: a subject reachable
 // from the principal subject, carried as a coordinate-only descriptor so an
 // attester can select it and promote it to an attestation subject. It carries no
@@ -554,6 +598,15 @@ enum SubjectType {
 	// A named publication of artifacts cut at a tag: a release (carabiner
 	// extension).
 	SUBJECT_TYPE_RELEASE = 10;
+	// An attestation received by the platform (carabiner extension).
+	SUBJECT_TYPE_ATTESTATION = 11;
+	// A resource known by its descriptor alone (carabiner extension): a
+	// name, a location, digests, and nothing said of what kind of thing it
+	// is. It is the type of a subject its event cannot tell the kind of,
+	// such as the subjects of an attestation; whoever receives it infers
+	// that, by its own rules. It is only ever a related subject, and has no
+	// object reference.
+	SUBJECT_TYPE_RESOURCE_DESCRIPTOR = 12;
 }
 
 // Predicate is the lifecycle verb of an event. Which predicates are valid
@@ -588,6 +641,9 @@ enum Predicate {
 	// The subject (an artifact) was made available somewhere (CDEvents
 	// artifact.published).
 	PREDICATE_PUBLISHED = 12;
+	// The subject (an attestation) was received by the platform (carabiner
+	// extension).
+	PREDICATE_RECEIVED = 13;
 }
 
 // RunStatus is the lifecycle state of a run. Its values are the CDEvents run
@@ -695,6 +751,12 @@ enum SubjectRole {
 	// each is also its own artifact.published event, the inverse of
 	// SUBJECT_ROLE_IN_RELEASE.
 	SUBJECT_ROLE_PUBLISHED_ARTIFACT = 14;
+	// The related subject is something the origin (an attestation) is
+	// about: a subject of its statement, carried as the statement has it,
+	// without inline content. It is what the attestation's author says it
+	// covers: not checked, and not held to belong to the repository the
+	// attestation was received for.
+	SUBJECT_ROLE_ABOUT = 15;
 }
 
 // ChangeState is the lifecycle state of a change (pull/merge request).

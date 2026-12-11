@@ -140,7 +140,7 @@ func TestArtifactKinds(t *testing.T) {
 	if err := ValidateEvent(event); !errors.As(err, &missing) || missing.Error() != "event kind artifact.published: the artifact subject has no digest" {
 		t.Errorf("artifact without digest: %v", err)
 	}
-	event.GetSubject().GetArtifact().Digest = map[string]string{"sha256": "0123"}
+	event.GetSubject().GetArtifact().Digest = map[string]string{digestSHA256: "0123"}
 	if err := ValidateEvent(event); err != nil {
 		t.Errorf("a well-formed artifact.published is refused: %v", err)
 	}
@@ -151,6 +151,9 @@ func TestArtifactKinds(t *testing.T) {
 
 // releaseTag is the tag the artifact and release tests cut at.
 const releaseTag = "v1.0.0"
+
+// digestSHA256 is the name of the content digest the tests use.
+const digestSHA256 = "sha256"
 
 func TestReleaseKind(t *testing.T) {
 	created, ok := LookupEventKind(&EventType{Subject: SubjectType_SUBJECT_TYPE_RELEASE, Predicate: Predicate_PREDICATE_CREATED})
@@ -209,6 +212,130 @@ func TestReleaseKind(t *testing.T) {
 	}
 }
 
+// An attestation received says what arrived and what its statement is about,
+// as the statement says it: the subjects ride along by their descriptors,
+// with no kind claimed for them.
+func TestAttestationKind(t *testing.T) {
+	received := &EventType{Subject: SubjectType_SUBJECT_TYPE_ATTESTATION, Predicate: Predicate_PREDICATE_RECEIVED}
+	kind, ok := LookupEventKind(received)
+	if !ok {
+		t.Fatal("attestation.received is not a kind")
+	}
+	about := SubjectKind{Type: SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR, Role: SubjectRole_SUBJECT_ROLE_ABOUT}
+	for _, s := range []SubjectKind{
+		{Type: SubjectType_SUBJECT_TYPE_ATTESTATION},
+		{Type: SubjectType_SUBJECT_TYPE_REPOSITORY, Role: SubjectRole_SUBJECT_ROLE_IN_REPOSITORY},
+		about,
+	} {
+		if !kind.Yields(s) {
+			t.Errorf("attestation.received does not yield %v", s)
+		}
+	}
+	if !kind.Attests(about) {
+		t.Error("a rule cannot attest over what an attestation is about")
+	}
+	// The event does not say what a subject is: no kind of thing is yielded
+	// in the role.
+	for _, typ := range []SubjectType{SubjectType_SUBJECT_TYPE_REVISION, SubjectType_SUBJECT_TYPE_ARTIFACT} {
+		if kind.Yields(SubjectKind{Type: typ, Role: SubjectRole_SUBJECT_ROLE_ABOUT}) {
+			t.Errorf("attestation.received yields a %s as what it is about", SubjectTypeName(typ))
+		}
+	}
+	if got := SubjectTypeName(received.GetSubject()) + "." + PredicateName(received.GetPredicate()); got != "attestation.received" {
+		t.Errorf("kind name = %q", got)
+	}
+	if got := SubjectRoleName(SubjectRole_SUBJECT_ROLE_ABOUT) + " " + SubjectTypeName(SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR); got != "about resourceDescriptor" {
+		t.Errorf("related subject name = %q", got)
+	}
+
+	const attestationID = "9c1e6a52-0d3f-4a7b-8e21-5b6c7d8e9f01"
+	commit := &RelatedSubject{
+		Role: SubjectRole_SUBJECT_ROLE_ABOUT, Type: SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR,
+		// Some tools name a commit's digest gitCommit, some sha1, some both
+		Descriptor_: &ResourceDescriptor{Digest: map[string]string{DigestGitCommit: "2222", "sha1": "2222"}},
+	}
+	file := &RelatedSubject{
+		Role: SubjectRole_SUBJECT_ROLE_ABOUT, Type: SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR,
+		Descriptor_: &ResourceDescriptor{Name: "widgets.tar.gz", Digest: map[string]string{digestSHA256: "abcd"}},
+	}
+	repository := &RelatedSubject{
+		Role: SubjectRole_SUBJECT_ROLE_IN_REPOSITORY, Type: SubjectType_SUBJECT_TYPE_REPOSITORY,
+		Descriptor_: &ResourceDescriptor{Id: widgetsRepoID, Uri: widgetsRepoURI},
+	}
+	event := func(related ...*RelatedSubject) *Event {
+		return &Event{
+			Type: received,
+			Subject: &Subject{Id: attestationID, Data: &Subject_Attestation{Attestation: &Attestation{
+				PredicateType: "https://slsa.dev/provenance/v1",
+				Signers:       []string{"ci@example.com"},
+				Organization:  "acme",
+				Namespace:     "repository:acme/github/acme-gh/widgets",
+				Digest:        map[string]string{digestSHA256: "ffff"},
+				SubjectCount:  2,
+			}}},
+			Related: related,
+		}
+	}
+	if err := ValidateEvent(event(repository, commit, file)); err != nil {
+		t.Errorf("a well-formed attestation.received is refused: %v", err)
+	}
+	// One about nothing the event carries is still an event
+	if err := ValidateEvent(event(repository)); err != nil {
+		t.Errorf("an attestation.received with no subjects is refused: %v", err)
+	}
+
+	// The attestation is an object; what it is about is not known to be
+	// one, so nothing is indexed by it.
+	if got := CanonicalRefs(event(repository, commit, file).ObjectRefs()); !slices.Equal(got, []string{
+		"attestation:" + attestationID, "repository:" + widgetsRepoURI,
+	}) {
+		t.Errorf("refs = %v", got)
+	}
+	if commit.ObjectRef() != nil || file.ObjectRef() != nil {
+		t.Error("a subject carried by its descriptor has an object reference")
+	}
+
+	var invalid *InvalidDescriptorError
+	// A digest is all that identifies a subject
+	err := ValidateEvent(event(repository, &RelatedSubject{
+		Role: SubjectRole_SUBJECT_ROLE_ABOUT, Type: SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR,
+		Descriptor_: &ResourceDescriptor{Name: "widgets.tar.gz"},
+	}))
+	if !errors.As(err, &invalid) || invalid.Error() != "event kind attestation.received: the resourceDescriptor subject in role about has no digest" {
+		t.Errorf("a subject with no digest: %v", err)
+	}
+	// Related subjects are coordinates, never content
+	err = ValidateEvent(event(repository, &RelatedSubject{
+		Role: SubjectRole_SUBJECT_ROLE_ABOUT, Type: SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR,
+		Descriptor_: &ResourceDescriptor{Digest: map[string]string{digestSHA256: "abcd"}, Content: []byte("data")},
+	}))
+	if !errors.As(err, &invalid) || invalid.Reason != "carries inline content" {
+		t.Errorf("a subject with content: %v", err)
+	}
+	// An event carries so many, the attestation has the rest
+	many := make([]*RelatedSubject, 0, MaxAboutSubjects+2)
+	many = append(many, repository)
+	for range MaxAboutSubjects {
+		many = append(many, file)
+	}
+	if err := ValidateEvent(event(many...)); err != nil {
+		t.Errorf("an event with as many subjects as it may carry is refused: %v", err)
+	}
+	err = ValidateEvent(event(append(many, file)...))
+	if !errors.As(err, &invalid) || invalid.Error() != "event kind attestation.received: the resourceDescriptor subject in role about is one more than the 64 an event carries" {
+		t.Errorf("one subject too many: %v", err)
+	}
+	// What a subject is, the event does not say
+	var unexpected *UnexpectedSubjectError
+	err = ValidateEvent(event(repository, &RelatedSubject{
+		Role: SubjectRole_SUBJECT_ROLE_ABOUT, Type: SubjectType_SUBJECT_TYPE_REVISION,
+		Descriptor_: &ResourceDescriptor{Digest: map[string]string{DigestGitCommit: "2222"}},
+	}))
+	if !errors.As(err, &unexpected) {
+		t.Errorf("a subject typed as a revision: %v", err)
+	}
+}
+
 // What a rule may attest over is decided by the event's subject: the thing
 // itself and what else the event is about, never what only places it.
 func TestAttestableSubjects(t *testing.T) {
@@ -225,6 +352,10 @@ func TestAttestableSubjects(t *testing.T) {
 		SubjectType_SUBJECT_TYPE_PIPELINE_RUN: {own(SubjectType_SUBJECT_TYPE_PIPELINE_RUN), rev(SubjectRole_SUBJECT_ROLE_HEAD)},
 		SubjectType_SUBJECT_TYPE_CHANGE:       {own(SubjectType_SUBJECT_TYPE_CHANGE), rev(SubjectRole_SUBJECT_ROLE_HEAD), rev(SubjectRole_SUBJECT_ROLE_MERGE)},
 		SubjectType_SUBJECT_TYPE_ARTIFACT:     {own(SubjectType_SUBJECT_TYPE_ARTIFACT), rev(SubjectRole_SUBJECT_ROLE_BUILT_FROM), releasedAs},
+		SubjectType_SUBJECT_TYPE_ATTESTATION: {
+			own(SubjectType_SUBJECT_TYPE_ATTESTATION),
+			{Type: SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR, Role: SubjectRole_SUBJECT_ROLE_ABOUT},
+		},
 	}
 	seen := map[SubjectType]bool{}
 	for _, k := range EventKinds() {

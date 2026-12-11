@@ -261,7 +261,7 @@ created, queued, started, finished, merged, …). An event carries one
 principal `Subject` of that type with its full data, and `related` subjects:
 coordinate-only descriptors of the objects reachable from it, each in a
 `SubjectRole` (`inRepository`, `onBranch`, `head`, `base`, `tagged`,
-`merge`, `builtFrom`, `producedBy`, `releasedAs`, `inRelease`, `publishedArtifact`, …). An attester chooses what to sign over by selecting from the
+`merge`, `builtFrom`, `producedBy`, `releasedAs`, `inRelease`, `publishedArtifact`, `about`, …). An attester chooses what to sign over by selecting from the
 principal and the related subjects.
 
 ### Event kinds
@@ -296,6 +296,7 @@ say where it came from are context, yielded and never attestable.
 | pipelineRun | queued, started, finished | inRepository → repository, head → revision | the run, head → revision |
 | change | created, updated, reviewed, merged, abandoned | inRepository → repository, head → revision, base → revision, sourceBranch → branch, targetBranch → branch, merge → revision | the change, head → revision, merge → revision |
 | artifact | packaged, published | inRepository → repository, builtFrom → revision, producedBy → pipelineRun, releasedAs → tag, inRelease → release | the artifact, builtFrom → revision, releasedAs → tag |
+| attestation | received | inRepository → repository, about → resourceDescriptor | the attestation, about → resourceDescriptor |
 
 An **artifact** (the CDEvents subject; `Artifact` in the proto) is a product
 of a repository: a binary, a package, an image, known by its content
@@ -314,6 +315,33 @@ release is cut; the release relates to them too, as `publishedArtifact`
 release can attest over its artifacts. An artifact need not belong to a
 release at all. The platform's model of artifacts is `docs/artifacts` in
 the platform repo.
+
+An **attestation** (`Attestation` in the proto, a carabiner extension,
+2026-12-10) is evidence the platform received for a repository:
+`attestation.received` says what arrived and not what it means. The subject
+carries where the attestation is (the organization and the namespace of its
+store, its id there as the subject's `id`, its digest), the type of its
+predicate and the signers its store verified. What it is about are the
+subjects of its statement, each a related subject in the `about` role and
+as the statement has it (name, URI, digests, media type, annotations),
+without inline content.
+
+Those are of type **`resourceDescriptor`**, the one type that does not say
+what its subject is: a hash and what the author wrote beside it. Whoever
+receives the event decides if one is a commit or an artifact, by its own
+rules: from the descriptor (tools name a commit's digest `gitCommit`,
+`sha1` or both), the predicate type, or the predicate itself, read with the
+subject's coordinates. A consumer that only looks evidence up needs the
+hash and nothing else. Three things follow:
+
+- A `resourceDescriptor` is only ever a related subject, must carry a
+  digest, and has no object reference: nothing is indexed by it until
+  someone decides what it is.
+- It is the author's word. It is not checked, and not held to belong to
+  the repository the attestation was received for.
+- An event carries at most 64 of them (`MaxAboutSubjects`). The subject's
+  `subject_count` says how many the statement has; when it is more, the
+  attestation has the rest.
 
 A related subject's `ResourceDescriptor` names the object for humans
 (`name`, `uri`: `repository://github.com/<owner>/<repo>` for a repository)
