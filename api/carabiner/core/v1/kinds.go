@@ -110,11 +110,14 @@ var eventSubjects = []subjectEvents{
 	// publishes from, the tag it is cut at, the revision that tag points to
 	// and the artifacts it publishes. Its artifacts are also their own
 	// published events, each naming the release; the ones a release event
-	// carries are not held to be all of them.
+	// carries are not held to be all of them. Its artifacts arrive after it
+	// is cut and its fields can be edited: it is updated when either
+	// changes, and that event tells the release whole, with every artifact
+	// it then has.
 	{
 		subject:    SubjectType_SUBJECT_TYPE_RELEASE,
 		related:    []RelatedKind{inRepository, releasedAs, taggedRevision, publishedArtifact},
-		predicates: []Predicate{Predicate_PREDICATE_CREATED},
+		predicates: []Predicate{Predicate_PREDICATE_CREATED, Predicate_PREDICATE_UPDATED},
 	},
 	// A pipeline run's lifecycle: the repository it ran in and the revision
 	// it ran at.

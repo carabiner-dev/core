@@ -312,7 +312,7 @@ renamed or moved is, to its evidence, another repository. Go helpers:
 |---------|------------|--------------------------------|------------------------|
 | revision | created | inRepository → repository, onBranch → branch | the revision, inRepository → repository, onBranch → branch |
 | tag | created | inRepository → repository, tagged → revision | the tag, inRepository → repository, tagged → revision |
-| release | created | inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact | the release, inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact |
+| release | created, updated | inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact | the release, inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact |
 | pipelineRun | queued, started, finished | inRepository → repository, head → revision | the run, inRepository → repository, head → revision |
 | change | created, updated, reviewed, merged, abandoned | inRepository → repository, head → revision, base → revision, sourceBranch → branch, targetBranch → branch, merge → revision | the change, inRepository → repository, head → revision, sourceBranch → branch, targetBranch → branch, merge → revision |
 | artifact | packaged, published | inRepository → repository, builtFrom → revision, producedBy → pipelineRun, releasedAs → tag, inRelease → release | the artifact, inRepository → repository, builtFrom → revision, releasedAs → tag |
@@ -332,7 +332,11 @@ tagged revision as `tagged`. Its artifacts are their own published events,
 each naming the release as `inRelease`, since assets arrive after the
 release is cut; the release relates to them too, as `publishedArtifact`
 (as many as it carries, not held to be all of them), so a rule on a
-release can attest over its artifacts. An artifact need not belong to a
+release can attest over its artifacts. A release carries its own dates,
+`published_at` and `modified_at`, as the source system gives them. When
+its artifacts or its fields change it is told again as `release.updated`
+(2026-12-15), whole: the release as it now is, with every artifact it
+then has and a later `modified_at`. An artifact need not belong to a
 release at all. The platform's model of artifacts is `docs/artifacts` in
 the platform repo.
 

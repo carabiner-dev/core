@@ -2060,7 +2060,15 @@ type Release struct {
 	// (a GitHub release id).
 	ExternalId string `protobuf:"bytes,10,opt,name=external_id,json=externalId,proto3" json:"external_id,omitempty"`
 	// author is who published it, when known.
-	Author        *Actor `protobuf:"bytes,11,opt,name=author,proto3" json:"author,omitempty"`
+	Author *Actor `protobuf:"bytes,11,opt,name=author,proto3" json:"author,omitempty"`
+	// published_at is when the source system says the release was
+	// published. It is the release's own date, whatever the time of the
+	// event that tells of it.
+	PublishedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	// modified_at is when the source system says the release last changed:
+	// its notes, its pre-release mark, its artifacts. Unset when the source
+	// system does not say; a release never touched has its published_at.
+	ModifiedAt    *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2140,6 +2148,20 @@ func (x *Release) GetExternalId() string {
 func (x *Release) GetAuthor() *Actor {
 	if x != nil {
 		return x.Author
+	}
+	return nil
+}
+
+func (x *Release) GetPublishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return nil
+}
+
+func (x *Release) GetModifiedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ModifiedAt
 	}
 	return nil
 }
@@ -2805,7 +2827,7 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x11download_location\x18\x0e \x01(\tR\x10downloadLocation\x1a9\n" +
 	"\vDigestEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd3\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xcf\x02\n" +
 	"\aRelease\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\btag_name\x18\x02 \x01(\tR\atagName\x12\x10\n" +
@@ -2817,7 +2839,10 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\vexternal_id\x18\n" +
 	" \x01(\tR\n" +
 	"externalId\x120\n" +
-	"\x06author\x18\v \x01(\v2\x18.carabiner.core.v1.ActorR\x06author\"\xb4\x02\n" +
+	"\x06author\x18\v \x01(\v2\x18.carabiner.core.v1.ActorR\x06author\x12=\n" +
+	"\fpublished_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12;\n" +
+	"\vmodified_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"modifiedAt\"\xb4\x02\n" +
 	"\vAttestation\x12%\n" +
 	"\x0epredicate_type\x18\n" +
 	" \x01(\tR\rpredicateType\x12\x18\n" +
@@ -3045,20 +3070,22 @@ var file_carabiner_core_v1_events_proto_depIdxs = []int32{
 	24, // 45: carabiner.core.v1.Tag.tagger:type_name -> carabiner.core.v1.Actor
 	27, // 46: carabiner.core.v1.Artifact.digest:type_name -> carabiner.core.v1.Artifact.DigestEntry
 	24, // 47: carabiner.core.v1.Release.author:type_name -> carabiner.core.v1.Actor
-	28, // 48: carabiner.core.v1.Attestation.digest:type_name -> carabiner.core.v1.Attestation.DigestEntry
-	6,  // 49: carabiner.core.v1.RelatedSubject.role:type_name -> carabiner.core.v1.SubjectRole
-	0,  // 50: carabiner.core.v1.RelatedSubject.type:type_name -> carabiner.core.v1.SubjectType
-	25, // 51: carabiner.core.v1.RelatedSubject.descriptor:type_name -> carabiner.core.v1.ResourceDescriptor
-	0,  // 52: carabiner.core.v1.ObjectRef.type:type_name -> carabiner.core.v1.SubjectType
-	5,  // 53: carabiner.core.v1.Actor.type:type_name -> carabiner.core.v1.ActorType
-	29, // 54: carabiner.core.v1.ResourceDescriptor.digest:type_name -> carabiner.core.v1.ResourceDescriptor.DigestEntry
-	32, // 55: carabiner.core.v1.ResourceDescriptor.annotations:type_name -> google.protobuf.Struct
-	32, // 56: carabiner.core.v1.Event.SystemDataEntry.value:type_name -> google.protobuf.Struct
-	57, // [57:57] is the sub-list for method output_type
-	57, // [57:57] is the sub-list for method input_type
-	57, // [57:57] is the sub-list for extension type_name
-	57, // [57:57] is the sub-list for extension extendee
-	0,  // [0:57] is the sub-list for field type_name
+	30, // 48: carabiner.core.v1.Release.published_at:type_name -> google.protobuf.Timestamp
+	30, // 49: carabiner.core.v1.Release.modified_at:type_name -> google.protobuf.Timestamp
+	28, // 50: carabiner.core.v1.Attestation.digest:type_name -> carabiner.core.v1.Attestation.DigestEntry
+	6,  // 51: carabiner.core.v1.RelatedSubject.role:type_name -> carabiner.core.v1.SubjectRole
+	0,  // 52: carabiner.core.v1.RelatedSubject.type:type_name -> carabiner.core.v1.SubjectType
+	25, // 53: carabiner.core.v1.RelatedSubject.descriptor:type_name -> carabiner.core.v1.ResourceDescriptor
+	0,  // 54: carabiner.core.v1.ObjectRef.type:type_name -> carabiner.core.v1.SubjectType
+	5,  // 55: carabiner.core.v1.Actor.type:type_name -> carabiner.core.v1.ActorType
+	29, // 56: carabiner.core.v1.ResourceDescriptor.digest:type_name -> carabiner.core.v1.ResourceDescriptor.DigestEntry
+	32, // 57: carabiner.core.v1.ResourceDescriptor.annotations:type_name -> google.protobuf.Struct
+	32, // 58: carabiner.core.v1.Event.SystemDataEntry.value:type_name -> google.protobuf.Struct
+	59, // [59:59] is the sub-list for method output_type
+	59, // [59:59] is the sub-list for method input_type
+	59, // [59:59] is the sub-list for extension type_name
+	59, // [59:59] is the sub-list for extension extendee
+	0,  // [0:59] is the sub-list for field type_name
 }
 
 func init() { file_carabiner_core_v1_events_proto_init() }

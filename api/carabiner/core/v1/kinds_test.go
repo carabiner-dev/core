@@ -173,6 +173,15 @@ func TestReleaseKind(t *testing.T) {
 			t.Errorf("release.created does not yield %v", s)
 		}
 	}
+	// A release whose artifacts or fields changed is told again, with the
+	// same neighborhood.
+	updated, ok := LookupEventKind(&EventType{Subject: SubjectType_SUBJECT_TYPE_RELEASE, Predicate: Predicate_PREDICATE_UPDATED})
+	if !ok {
+		t.Fatal("release.updated is not a kind")
+	}
+	if !slices.Equal(updated.Subjects(), created.Subjects()) || !slices.Equal(updated.Attestable(), created.Attestable()) {
+		t.Errorf("release.updated yields %v, release.created %v", updated.Subjects(), created.Subjects())
+	}
 	if got := SubjectRoleName(SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT); got != "publishedArtifact" {
 		t.Errorf("role name = %q", got)
 	}

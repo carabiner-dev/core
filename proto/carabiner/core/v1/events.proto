@@ -416,6 +416,16 @@ message Release {
 
 	// author is who published it, when known.
 	Actor author = 11;
+
+	// published_at is when the source system says the release was
+	// published. It is the release's own date, whatever the time of the
+	// event that tells of it.
+	google.protobuf.Timestamp published_at = 12;
+
+	// modified_at is when the source system says the release last changed:
+	// its notes, its pre-release mark, its artifacts. Unset when the source
+	// system does not say; a release never touched has its published_at.
+	google.protobuf.Timestamp modified_at = 13;
 }
 
 // Attestation is an attestation the platform received: evidence stored for a
