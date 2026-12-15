@@ -32,9 +32,9 @@ type EventKind struct {
 
 // RelatedKind is one related subject of an event kind: the role it has
 // relative to the principal subject and its type. Attestable says whether
-// a rule may attest over it: the related subjects an event is about, as
-// opposed to those that only say where it happened (its repository, its
-// branches) or where it came from.
+// a rule may attest over it: the related subjects an event is about and
+// the ones it happened in (its repository, its branches), as opposed to
+// those that only say where it came from or what it was compared with.
 type RelatedKind struct {
 	Role       SubjectRole
 	Type       SubjectType
@@ -50,17 +50,20 @@ type SubjectKind struct {
 }
 
 // The related subjects the neighborhoods are made of. The context ones say
-// where the subject is; the attestable ones are what else the event is
-// about.
+// where the subject came from or what it was compared with; the attestable
+// ones are what else the event is about and where it happened: a statement
+// about the repository as a whole (when it last released, how a branch is
+// protected) has the repository or the branch as its subject, not a
+// revision of it.
 var (
-	inRepository = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_IN_REPOSITORY, Type: SubjectType_SUBJECT_TYPE_REPOSITORY}
-	onBranch     = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_ON_BRANCH, Type: SubjectType_SUBJECT_TYPE_BRANCH}
-	sourceBranch = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_SOURCE_BRANCH, Type: SubjectType_SUBJECT_TYPE_BRANCH}
-	targetBranch = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_TARGET_BRANCH, Type: SubjectType_SUBJECT_TYPE_BRANCH}
 	baseRevision = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_BASE, Type: SubjectType_SUBJECT_TYPE_REVISION}
 	producedBy   = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_PRODUCED_BY, Type: SubjectType_SUBJECT_TYPE_PIPELINE_RUN}
 	inRelease    = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_IN_RELEASE, Type: SubjectType_SUBJECT_TYPE_RELEASE}
 
+	inRepository      = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_IN_REPOSITORY, Type: SubjectType_SUBJECT_TYPE_REPOSITORY, Attestable: true}
+	onBranch          = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_ON_BRANCH, Type: SubjectType_SUBJECT_TYPE_BRANCH, Attestable: true}
+	sourceBranch      = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_SOURCE_BRANCH, Type: SubjectType_SUBJECT_TYPE_BRANCH, Attestable: true}
+	targetBranch      = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_TARGET_BRANCH, Type: SubjectType_SUBJECT_TYPE_BRANCH, Attestable: true}
 	headRevision      = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_HEAD, Type: SubjectType_SUBJECT_TYPE_REVISION, Attestable: true}
 	mergeRevision     = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_MERGE, Type: SubjectType_SUBJECT_TYPE_REVISION, Attestable: true}
 	taggedRevision    = RelatedKind{Role: SubjectRole_SUBJECT_ROLE_TAGGED, Type: SubjectType_SUBJECT_TYPE_REVISION, Attestable: true}
@@ -206,8 +209,10 @@ func (k EventKind) Subjects() []SubjectKind {
 
 // Attestable lists the subjects a rule on this kind may attest over: its
 // principal subject first, then the related subjects the event is about
-// (the revision a tag points to, a release's artifacts). What only places
-// the event (its repository, its branches) is yielded and not attestable.
+// (the revision a tag points to, a release's artifacts) and the ones it
+// happened in (its repository, its branches). What only says where the
+// subject came from (the run that produced an artifact, the release it is
+// in, a change's base revision) is yielded and not attestable.
 // It depends on the kind's subject alone, so every kind of a subject
 // offers the same choice.
 func (k EventKind) Attestable() []SubjectKind {

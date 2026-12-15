@@ -337,25 +337,39 @@ func TestAttestationKind(t *testing.T) {
 }
 
 // What a rule may attest over is decided by the event's subject: the thing
-// itself and what else the event is about, never what only places it.
+// itself, what else the event is about and where it happened (its
+// repository, its branches), never what only says where it came from.
 func TestAttestableSubjects(t *testing.T) {
 	own := func(t SubjectType) SubjectKind { return SubjectKind{Type: t} }
 	rev := func(r SubjectRole) SubjectKind { return SubjectKind{Type: SubjectType_SUBJECT_TYPE_REVISION, Role: r} }
+	branch := func(r SubjectRole) SubjectKind { return SubjectKind{Type: SubjectType_SUBJECT_TYPE_BRANCH, Role: r} }
+	repository := SubjectKind{Type: SubjectType_SUBJECT_TYPE_REPOSITORY, Role: SubjectRole_SUBJECT_ROLE_IN_REPOSITORY}
 	releasedAs := SubjectKind{Type: SubjectType_SUBJECT_TYPE_TAG, Role: SubjectRole_SUBJECT_ROLE_RELEASED_AS}
 	want := map[SubjectType][]SubjectKind{
-		SubjectType_SUBJECT_TYPE_REVISION: {own(SubjectType_SUBJECT_TYPE_REVISION)},
-		SubjectType_SUBJECT_TYPE_TAG:      {own(SubjectType_SUBJECT_TYPE_TAG), rev(SubjectRole_SUBJECT_ROLE_TAGGED)},
+		SubjectType_SUBJECT_TYPE_REVISION: {own(SubjectType_SUBJECT_TYPE_REVISION), repository, branch(SubjectRole_SUBJECT_ROLE_ON_BRANCH)},
+		SubjectType_SUBJECT_TYPE_TAG:      {own(SubjectType_SUBJECT_TYPE_TAG), repository, rev(SubjectRole_SUBJECT_ROLE_TAGGED)},
 		SubjectType_SUBJECT_TYPE_RELEASE: {
-			own(SubjectType_SUBJECT_TYPE_RELEASE), releasedAs, rev(SubjectRole_SUBJECT_ROLE_TAGGED),
+			own(SubjectType_SUBJECT_TYPE_RELEASE), repository, releasedAs, rev(SubjectRole_SUBJECT_ROLE_TAGGED),
 			{Type: SubjectType_SUBJECT_TYPE_ARTIFACT, Role: SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT},
 		},
-		SubjectType_SUBJECT_TYPE_PIPELINE_RUN: {own(SubjectType_SUBJECT_TYPE_PIPELINE_RUN), rev(SubjectRole_SUBJECT_ROLE_HEAD)},
-		SubjectType_SUBJECT_TYPE_CHANGE:       {own(SubjectType_SUBJECT_TYPE_CHANGE), rev(SubjectRole_SUBJECT_ROLE_HEAD), rev(SubjectRole_SUBJECT_ROLE_MERGE)},
-		SubjectType_SUBJECT_TYPE_ARTIFACT:     {own(SubjectType_SUBJECT_TYPE_ARTIFACT), rev(SubjectRole_SUBJECT_ROLE_BUILT_FROM), releasedAs},
+		SubjectType_SUBJECT_TYPE_PIPELINE_RUN: {own(SubjectType_SUBJECT_TYPE_PIPELINE_RUN), repository, rev(SubjectRole_SUBJECT_ROLE_HEAD)},
+		SubjectType_SUBJECT_TYPE_CHANGE: {
+			own(SubjectType_SUBJECT_TYPE_CHANGE), repository, rev(SubjectRole_SUBJECT_ROLE_HEAD),
+			branch(SubjectRole_SUBJECT_ROLE_SOURCE_BRANCH), branch(SubjectRole_SUBJECT_ROLE_TARGET_BRANCH),
+			rev(SubjectRole_SUBJECT_ROLE_MERGE),
+		},
+		SubjectType_SUBJECT_TYPE_ARTIFACT: {own(SubjectType_SUBJECT_TYPE_ARTIFACT), repository, rev(SubjectRole_SUBJECT_ROLE_BUILT_FROM), releasedAs},
 		SubjectType_SUBJECT_TYPE_ATTESTATION: {
-			own(SubjectType_SUBJECT_TYPE_ATTESTATION),
+			own(SubjectType_SUBJECT_TYPE_ATTESTATION), repository,
 			{Type: SubjectType_SUBJECT_TYPE_RESOURCE_DESCRIPTOR, Role: SubjectRole_SUBJECT_ROLE_ABOUT},
 		},
+	}
+	// What only says where a subject came from or what it was compared
+	// with is context for every kind.
+	context := []SubjectKind{
+		rev(SubjectRole_SUBJECT_ROLE_BASE),
+		{Type: SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Role: SubjectRole_SUBJECT_ROLE_PRODUCED_BY},
+		{Type: SubjectType_SUBJECT_TYPE_RELEASE, Role: SubjectRole_SUBJECT_ROLE_IN_RELEASE},
 	}
 	seen := map[SubjectType]bool{}
 	for _, k := range EventKinds() {
@@ -366,14 +380,17 @@ func TestAttestableSubjects(t *testing.T) {
 			t.Errorf("%s attests %v, want %v", key, got, want[k.Subject])
 		}
 		for _, s := range k.Attestable() {
-			// What is attestable is yielded, and is never the repository
-			// or a branch.
+			// What is attestable is yielded, and is never context.
 			if !k.Yields(s) || !k.Attests(s) {
 				t.Errorf("%s attests %v without yielding it", key, s)
 			}
-			if s.Type == SubjectType_SUBJECT_TYPE_REPOSITORY || s.Type == SubjectType_SUBJECT_TYPE_BRANCH {
-				t.Errorf("%s attests over %v, which only places the event", key, s)
+			if slices.Contains(context, s) {
+				t.Errorf("%s attests over %v, which is context", key, s)
 			}
+		}
+		// Every event happens in a repository, which a rule may attest over.
+		if !k.Attests(repository) {
+			t.Errorf("%s does not attest over its repository", key)
 		}
 	}
 	if len(seen) != len(want) {
@@ -387,15 +404,21 @@ func TestAttestableSubjects(t *testing.T) {
 	if err := ValidateSubjectSelection(push, own(SubjectType_SUBJECT_TYPE_REVISION)); err != nil {
 		t.Errorf("the commit of a push: %v", err)
 	}
+	// A push happens in a repository and on a branch: both may be attested
+	// over, as a whole.
+	if err := ValidateSubjectSelection(push, repository, branch(SubjectRole_SUBJECT_ROLE_ON_BRANCH)); err != nil {
+		t.Errorf("the repository and the branch of a push: %v", err)
+	}
 	var refused *UnattestableSubjectError
-	// A push yields its repository, as context only.
-	err := ValidateSubjectSelection(push, SubjectKind{Type: SubjectType_SUBJECT_TYPE_REPOSITORY, Role: SubjectRole_SUBJECT_ROLE_IN_REPOSITORY})
-	if !errors.As(err, &refused) || refused.Error() != "a rule on revision.created cannot attest over the repository in role inRepository; it can attest over the revision" {
-		t.Errorf("the repository of a push: %v", err)
+	// An artifact yields the run that produced it, as context only.
+	published := &EventType{Subject: SubjectType_SUBJECT_TYPE_ARTIFACT, Predicate: Predicate_PREDICATE_PUBLISHED}
+	err := ValidateSubjectSelection(published, SubjectKind{Type: SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Role: SubjectRole_SUBJECT_ROLE_PRODUCED_BY})
+	if !errors.As(err, &refused) || refused.Error() != "a rule on artifact.published cannot attest over the pipelineRun in role producedBy; it can attest over the artifact, inRepository repository, builtFrom revision, releasedAs tag" {
+		t.Errorf("the run that produced an artifact: %v", err)
 	}
 	// A tag is no subject of a push at all.
 	err = ValidateSubjectSelection(push, own(SubjectType_SUBJECT_TYPE_TAG))
-	if !errors.As(err, &refused) || refused.Error() != "a rule on revision.created cannot attest over a tag as its own subject; it can attest over the revision" {
+	if !errors.As(err, &refused) || refused.Error() != "a rule on revision.created cannot attest over a tag as its own subject; it can attest over the revision, inRepository repository, onBranch branch" {
 		t.Errorf("a tag on a push: %v", err)
 	}
 	release := &EventType{Subject: SubjectType_SUBJECT_TYPE_RELEASE, Predicate: Predicate_PREDICATE_CREATED}
@@ -403,7 +426,7 @@ func TestAttestableSubjects(t *testing.T) {
 		t.Errorf("everything a release offers: %v", err)
 	}
 	err = ValidateSubjectSelection(release, rev(SubjectRole_SUBJECT_ROLE_HEAD))
-	if !errors.As(err, &refused) || refused.Error() != "a rule on release.created cannot attest over the revision in role head; it can attest over the release, releasedAs tag, tagged revision, publishedArtifact artifact" {
+	if !errors.As(err, &refused) || refused.Error() != "a rule on release.created cannot attest over the revision in role head; it can attest over the release, inRepository repository, releasedAs tag, tagged revision, publishedArtifact artifact" {
 		t.Errorf("a head revision on a release: %v", err)
 	}
 	var unknown *UnknownEventKindError

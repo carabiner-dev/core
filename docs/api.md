@@ -284,19 +284,22 @@ because its producer does not attach it yet (a release's artifacts).
 
 A kind **yields** its principal subject (its subject type, in the
 unspecified role) and every related subject (type and role). Of those, a
-rule may **attest** over the principal and the related subjects the event
-is about; the ones that only place it (its repository, its branches) or
-say where it came from are context, yielded and never attestable.
+rule may **attest** over the principal, the related subjects the event is
+about and the ones it happened in (its repository, its branches: a
+statement about the repository or a branch as a whole, not about a
+revision of it); the ones that only say where it came from or what it was
+compared with (the run that produced an artifact, the release it is in, a
+change's base revision) are context, yielded and never attestable.
 
 | Subject | Predicates | Related subjects (role → type) | A rule may attest over |
 |---------|------------|--------------------------------|------------------------|
-| revision | created | inRepository → repository, onBranch → branch | the revision |
-| tag | created | inRepository → repository, tagged → revision | the tag, tagged → revision |
-| release | created | inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact | the release, releasedAs → tag, tagged → revision, publishedArtifact → artifact |
-| pipelineRun | queued, started, finished | inRepository → repository, head → revision | the run, head → revision |
-| change | created, updated, reviewed, merged, abandoned | inRepository → repository, head → revision, base → revision, sourceBranch → branch, targetBranch → branch, merge → revision | the change, head → revision, merge → revision |
-| artifact | packaged, published | inRepository → repository, builtFrom → revision, producedBy → pipelineRun, releasedAs → tag, inRelease → release | the artifact, builtFrom → revision, releasedAs → tag |
-| attestation | received | inRepository → repository, about → resourceDescriptor | the attestation, about → resourceDescriptor |
+| revision | created | inRepository → repository, onBranch → branch | the revision, inRepository → repository, onBranch → branch |
+| tag | created | inRepository → repository, tagged → revision | the tag, inRepository → repository, tagged → revision |
+| release | created | inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact | the release, inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact |
+| pipelineRun | queued, started, finished | inRepository → repository, head → revision | the run, inRepository → repository, head → revision |
+| change | created, updated, reviewed, merged, abandoned | inRepository → repository, head → revision, base → revision, sourceBranch → branch, targetBranch → branch, merge → revision | the change, inRepository → repository, head → revision, sourceBranch → branch, targetBranch → branch, merge → revision |
+| artifact | packaged, published | inRepository → repository, builtFrom → revision, producedBy → pipelineRun, releasedAs → tag, inRelease → release | the artifact, inRepository → repository, builtFrom → revision, releasedAs → tag |
+| attestation | received | inRepository → repository, about → resourceDescriptor | the attestation, inRepository → repository, about → resourceDescriptor |
 
 An **artifact** (the CDEvents subject; `Artifact` in the proto) is a product
 of a repository: a binary, a package, an image, known by its content
