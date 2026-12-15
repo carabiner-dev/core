@@ -291,6 +291,23 @@ revision of it); the ones that only say where it came from or what it was
 compared with (the run that produced an artifact, the release it is in, a
 change's base revision) are context, yielded and never attestable.
 
+A repository or a branch attested over **as a whole** is a name and no
+content, so its subject carries the sha256 of its name, which anyone who
+knows what the repository is called can compute, on any forge:
+`<host>/<path>` for a repository and `<host>/<path>@<branch>` for a branch
+(`github.com/acme/widgets`, `gitlab.com/acme/platform/widgets@main`,
+`example.com:8443/gitlab/acme/widgets` for a GitLab self-hosted under a
+path). The host is the forge's in lower case, with its port when it is not
+the scheme's own; the path is everything the forge puts after the host, as
+the forge spells it, without a trailing `.git`; the branch is its short
+name. It is the repository's web address without the scheme, the
+platform's `repository://<host>/<path>` without its own, and what snappy
+hashes for the same subjects. A name is not an identity: a repository
+renamed or moved is, to its evidence, another repository. Go helpers:
+`RepositoryName` and `BranchName` normalize, `RepositorySubject` and
+`BranchSubject` build the descriptor (`name`, the repository's `uri`,
+`sha256`), `NameDigest` hashes a name.
+
 | Subject | Predicates | Related subjects (role → type) | A rule may attest over |
 |---------|------------|--------------------------------|------------------------|
 | revision | created | inRepository → repository, onBranch → branch | the revision, inRepository → repository, onBranch → branch |
