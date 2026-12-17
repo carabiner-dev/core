@@ -1,0 +1,227 @@
+// SPDX-FileCopyrightText: Copyright 2026 Carabiner Systems, Inc
+// SPDX-License-Identifier: Apache-2.0
+
+package core
+
+import (
+	"errors"
+	"slices"
+	"testing"
+)
+
+const (
+	// otherSystem is a source system that is not GitHub.
+	otherSystem = "gitlab"
+	changed     = "changed"
+)
+
+// The catalog holds together: names are distinct, every source is asked
+// about a type that is collected, every collection is on events the event
+// catalog has and that yield a subject of its type to ask about, and every
+// default is a source of the catalog for that type.
+func TestAttestationSourcesAreWellFormed(t *testing.T) {
+	seen := map[string]bool{}
+	for _, s := range AttestationSources() {
+		if s.Name == "" {
+			t.Errorf("a source has no name: %+v", s)
+		}
+		if seen[s.Name] {
+			t.Errorf("source %s is listed twice", s.Name)
+		}
+		seen[s.Name] = true
+		if !slices.Contains(CollectedSubjectTypes(), s.Subject) {
+			t.Errorf("source %s is asked about a %s, which is never collected", s.Name, SubjectTypeName(s.Subject))
+		}
+		if len(s.Needs) == 0 {
+			t.Errorf("source %s says nothing of what it needs of its system", s.Name)
+		}
+		got, ok := LookupAttestationSource(s.Name)
+		if !ok || got.Name != s.Name {
+			t.Errorf("source %s is not found by its name", s.Name)
+		}
+	}
+
+	types := map[SubjectType]bool{}
+	for _, c := range collections {
+		name := SubjectTypeName(c.subject)
+		if types[c.subject] {
+			t.Errorf("the %s is collected twice", name)
+		}
+		types[c.subject] = true
+		if len(c.on) == 0 {
+			t.Errorf("the %s is never collected", name)
+		}
+		for _, et := range c.on {
+			kind, ok := LookupEventKind(et)
+			if !ok {
+				t.Errorf("the %s is collected on %v, which is not an event kind", name, et)
+				continue
+			}
+			found := false
+			for _, s := range kind.Collects() {
+				found = found || s.Type == c.subject
+			}
+			if !found {
+				t.Errorf("%s.%s yields no %s to ask about",
+					SubjectTypeName(kind.Subject), PredicateName(kind.Predicate), name)
+			}
+		}
+		if err := ValidateAttestationSources(c.subject, "", c.defaults...); err != nil {
+			t.Errorf("the defaults of the %s are not valid: %v", name, err)
+		}
+	}
+}
+
+func TestCollects(t *testing.T) {
+	revision := SubjectType_SUBJECT_TYPE_REVISION
+	change := SubjectType_SUBJECT_TYPE_CHANGE
+	principal := SubjectRole_SUBJECT_ROLE_UNSPECIFIED
+
+	for _, tc := range []struct {
+		name      string
+		subject   SubjectType
+		predicate Predicate
+		want      []SubjectKind
+	}{
+		{
+			"a pushed commit", revision, Predicate_PREDICATE_CREATED,
+			[]SubjectKind{{Type: revision, Role: principal}},
+		},
+		{
+			// The head and, once there is one, the merge commit. Never
+			// the base: it only says what the change was compared with.
+			"a change opened", change, Predicate_PREDICATE_CREATED,
+			[]SubjectKind{
+				{Type: revision, Role: SubjectRole_SUBJECT_ROLE_HEAD},
+				{Type: revision, Role: SubjectRole_SUBJECT_ROLE_MERGE},
+			},
+		},
+		{
+			"a change merged", change, Predicate_PREDICATE_MERGED,
+			[]SubjectKind{
+				{Type: revision, Role: SubjectRole_SUBJECT_ROLE_HEAD},
+				{Type: revision, Role: SubjectRole_SUBJECT_ROLE_MERGE},
+			},
+		},
+		{"a change reviewed brings no commit", change, Predicate_PREDICATE_REVIEWED, nil},
+		{"a change abandoned brings no commit", change, Predicate_PREDICATE_ABANDONED, nil},
+		{
+			// The tag of the release, not the commit it tags: that one
+			// was collected when it was pushed.
+			"a release made", SubjectType_SUBJECT_TYPE_RELEASE, Predicate_PREDICATE_CREATED,
+			[]SubjectKind{{Type: SubjectType_SUBJECT_TYPE_TAG, Role: SubjectRole_SUBJECT_ROLE_RELEASED_AS}},
+		},
+		{
+			"a release changed", SubjectType_SUBJECT_TYPE_RELEASE, Predicate_PREDICATE_UPDATED,
+			[]SubjectKind{{Type: SubjectType_SUBJECT_TYPE_TAG, Role: SubjectRole_SUBJECT_ROLE_RELEASED_AS}},
+		},
+		{"a tag alone has nothing at its source yet", SubjectType_SUBJECT_TYPE_TAG, Predicate_PREDICATE_CREATED, nil},
+		{"a run", SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Predicate_PREDICATE_FINISHED, nil},
+		{"an artifact", SubjectType_SUBJECT_TYPE_ARTIFACT, Predicate_PREDICATE_PUBLISHED, nil},
+		// What the store was just given is not asked for at the source.
+		{"an attestation received", SubjectType_SUBJECT_TYPE_ATTESTATION, Predicate_PREDICATE_RECEIVED, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			kind, ok := LookupEventKind(&EventType{Subject: tc.subject, Predicate: tc.predicate})
+			if !ok {
+				t.Fatalf("not an event kind")
+			}
+			got := kind.Collects()
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("collects %v, want %v", got, tc.want)
+			}
+			// What is collected is always something a rule could attest
+			// over: what the event is about.
+			for _, s := range got {
+				if !kind.Attests(s) {
+					t.Errorf("collects %v, which the kind is not about", s)
+				}
+			}
+		})
+	}
+}
+
+func TestDefaultAttestationSources(t *testing.T) {
+	if got := DefaultAttestationSources(SubjectType_SUBJECT_TYPE_REVISION); !slices.Equal(got, []string{SourceNote}) {
+		t.Errorf("a revision defaults to %v", got)
+	}
+	if got := DefaultAttestationSources(SubjectType_SUBJECT_TYPE_TAG); !slices.Equal(got, []string{SourceRelease}) {
+		t.Errorf("a tag defaults to %v", got)
+	}
+	if got := DefaultAttestationSources(SubjectType_SUBJECT_TYPE_ARTIFACT); got != nil {
+		t.Errorf("an artifact has no sources yet, got %v", got)
+	}
+}
+
+func TestValidateAttestationSources(t *testing.T) {
+	revision := SubjectType_SUBJECT_TYPE_REVISION
+	tag := SubjectType_SUBJECT_TYPE_TAG
+	for _, tc := range []struct {
+		name    string
+		subject SubjectType
+		system  string
+		sources []string
+		invalid string // the source refused; "-" for the type itself
+	}{
+		{"the default", revision, SystemGitHub, []string{SourceNote}, ""},
+		{"nothing asked", revision, SystemGitHub, nil, ""},
+		{"notes are in any git host", revision, otherSystem, []string{SourceNote}, ""},
+		{"a release on github", tag, SystemGitHub, []string{SourceRelease}, ""},
+		{"any system", tag, "", []string{SourceRelease}, ""},
+		{"a release elsewhere", tag, otherSystem, []string{SourceRelease}, SourceRelease},
+		{"not in the catalog", revision, SystemGitHub, []string{"https"}, "https"},
+		{"of another type", revision, SystemGitHub, []string{SourceRelease}, SourceRelease},
+		{"twice", revision, SystemGitHub, []string{SourceNote, SourceNote}, SourceNote},
+		{"a type with no sources", SubjectType_SUBJECT_TYPE_ARTIFACT, SystemGitHub, nil, "-"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ValidateAttestationSources(tc.subject, tc.system, tc.sources...)
+			if tc.invalid == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			var invalid *InvalidAttestationSourceError
+			if !errors.As(err, &invalid) {
+				t.Fatalf("got %v, want a refusal", err)
+			}
+			want := tc.invalid
+			if want == "-" {
+				want = ""
+			}
+			if invalid.Name != want || invalid.Subject != tc.subject || invalid.Error() == "" {
+				t.Errorf("refused %q of a %s: %v", invalid.Name, SubjectTypeName(invalid.Subject), err)
+			}
+		})
+	}
+}
+
+func TestSourceNeeds(t *testing.T) {
+	if got := SourceNeeds(); got != nil {
+		t.Errorf("no source needs %v", got)
+	}
+	got := SourceNeeds(SourceNote, SourceRelease, "unknown")
+	if !slices.Equal(got, []SourceAccess{SourceAccessContents}) {
+		t.Errorf("notes and releases need %v", got)
+	}
+}
+
+// What the catalog hands out is the caller's: changing it does not change
+// the catalog.
+func TestAttestationSourcesAreCopies(t *testing.T) {
+	all := AttestationSources()
+	all[0].Name = changed
+	all[1].Systems[0] = changed
+	all[0].Needs[0] = changed
+	DefaultAttestationSources(SubjectType_SUBJECT_TYPE_REVISION)[0] = changed
+
+	note, _ := LookupAttestationSource(SourceNote)
+	release, _ := LookupAttestationSource(SourceRelease)
+	if note.Needs[0] != SourceAccessContents || !release.Reads(SystemGitHub) || release.Reads(otherSystem) {
+		t.Errorf("the catalog changed: %+v %+v", note, release)
+	}
+	if got := DefaultAttestationSources(SubjectType_SUBJECT_TYPE_REVISION); got[0] != SourceNote {
+		t.Errorf("the defaults changed: %v", got)
+	}
+}

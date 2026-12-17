@@ -388,6 +388,59 @@ related subjects its kind does not list, whose related repository has no
 `id`, or whose artifact subject has no digest (`UnknownEventKindError`,
 `UnexpectedSubjectError`, `MissingIdentityError`, `MissingDigestError`).
 
+### Attestation sources
+
+Other systems leave attestations about a subject at its source: in a
+commit's notes, among a release's assets. The platform copies them into the
+store so that an evaluation has one place to look. The catalog of
+**attestation sources** (`sources.go`) is the contract for it, as the event
+kinds are for events: whoever fetches runs the sources it lists, whoever
+keeps an account's choice checks it against the catalog, and a system link
+reads in it what a source needs of its system. An account chooses among the
+catalog's sources; it does not define one.
+
+| Source | Asked about | Reads | Systems | Needs |
+|---|---|---|---|---|
+| `note` | a revision | the attestations in the commit's git notes | any | contents |
+| `release` | a tag | the attestations among its release's assets, and the one the system makes of an immutable release | `github` | contents |
+
+A source is named as the attestation repository that reads it is in the
+collector library. Everything a fetch needs is taken from the event: the
+subject and the repository it is in. What a source **needs** is said without
+a system's words (`SourceAccess`, always read access); each link turns it
+into its own permissions and asks for those and no more.
+
+**When** a subject's sources are asked is the platform's, and it follows the
+events: a subject is asked about when an event tells of it, or tells that
+there is something new at its source.
+
+| Subject | Asked on | Which subject of the event | Default sources |
+|---|---|---|---|
+| revision | `revision.created` | the revision | `note` |
+| | `change.created`, `change.updated`, `change.merged` | its head and its merge revision | |
+| tag | `release.created`, `release.updated` | the tag it is released as | `release` |
+
+Only what an event is about is asked about (its attestable subjects), never
+where something came from: a change's base and the commit a release tags
+were asked about when they were pushed. A review or an abandonment brings no
+commit, and a tag has nothing at its source until it is released. Assets are
+added to a release after it is made, which is why it is asked again when it
+changes.
+
+**Where** is the account's: for each type of subject a list of sources, in
+order, the defaults above when it sets none. An empty list asks nothing.
+
+Go helpers: `AttestationSources()` lists the catalog and
+`LookupAttestationSource(name)` finds one; `source.Reads(system)` says
+whether it applies to a source system; `CollectedSubjectTypes()` lists the
+types a setting has a list for and `DefaultAttestationSources(type)` the
+default list; `kind.Collects()` lists the subjects of an event kind whose
+sources are asked when it happens; `SourceNeeds(names...)` is what a list of
+sources takes of its system; `ValidateAttestationSources(type, system,
+names...)` refuses a list with a name the catalog lacks, of another type,
+that does not read the system or listed twice
+(`InvalidAttestationSourceError`).
+
 ### PipelineRun
 
 Captures the data of a single pipeline execution.
