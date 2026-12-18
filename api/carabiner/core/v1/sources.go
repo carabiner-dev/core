@@ -127,12 +127,16 @@ var collections = []collection{
 		// its own). A review or an abandonment brings no commit. It has
 		// something new at its source when it is annotated: what a
 		// workflow attests of a commit lands after the push that told of
-		// it, and a commit a push did not name is told of only then.
+		// it, and a commit a push did not name is told of only then. A
+		// system that does not tell of annotations (GitHub sends nothing
+		// for a push of notes) leaves one sign that a workflow has
+		// written about a commit: a run on it finished.
 		subject: SubjectType_SUBJECT_TYPE_REVISION,
 		on: slices.Concat(
 			on(SubjectType_SUBJECT_TYPE_REVISION, Predicate_PREDICATE_CREATED, Predicate_PREDICATE_ANNOTATED),
 			on(SubjectType_SUBJECT_TYPE_CHANGE,
 				Predicate_PREDICATE_CREATED, Predicate_PREDICATE_UPDATED, Predicate_PREDICATE_MERGED),
+			on(SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Predicate_PREDICATE_FINISHED),
 		),
 		defaults: []string{SourceNote},
 	},

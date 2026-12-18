@@ -151,10 +151,13 @@ func TestCollects(t *testing.T) {
 		},
 		{"a tag alone has nothing at its source yet", SubjectType_SUBJECT_TYPE_TAG, Predicate_PREDICATE_CREATED, nil},
 		{
-			// The run alone: the commit it ran on was asked about when
-			// it was pushed, and again when it was annotated.
+			// The run, for what it left among its artifacts, and the
+			// commit it ran on, for what it wrote about it.
 			"a run finished", SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Predicate_PREDICATE_FINISHED,
-			[]SubjectKind{{Type: SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Role: principal}},
+			[]SubjectKind{
+				{Type: SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Role: principal},
+				{Type: SubjectType_SUBJECT_TYPE_REVISION, Role: SubjectRole_SUBJECT_ROLE_HEAD},
+			},
 		},
 		{"a run that has only started has left nothing", SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Predicate_PREDICATE_STARTED, nil},
 		{

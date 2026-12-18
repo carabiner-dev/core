@@ -428,6 +428,7 @@ there is something new at its source.
 |---|---|---|---|
 | revision | `revision.created`, `revision.annotated` | the revision | `note` |
 | | `change.created`, `change.updated`, `change.merged` | its head and its merge revision | |
+| | `pipelineRun.finished` | the revision the run ran at | |
 | tag | `release.created`, `release.updated` | the tag it is released as | `release` |
 | artifact | `artifact.packaged`, `artifact.published` | the artifact | `github` |
 | pipeline run | `pipelineRun.finished` | the run | `actions` |
@@ -440,6 +441,13 @@ added to a release after it is made, which is why it is asked again when it
 changes. A run is asked about once it is finished, when it has left what it
 will leave, and an artifact when a run makes it and when it is put
 somewhere.
+
+The commit a run ran at is asked about again when the run finishes
+(2026-12-18). What a workflow attests of a commit lands after the push that
+told of it, and `revision.annotated` says when only where the system tells:
+GitHub sends nothing for a push of notes. A finished run is the one sign
+left that something may have been written. Every run of a commit asks, so
+whoever fetches is to make the fetch once for all of them.
 
 What a source needs is one of three things (2026-12-18): **contents** (the
 code and what is kept with it: git objects and references, releases and
