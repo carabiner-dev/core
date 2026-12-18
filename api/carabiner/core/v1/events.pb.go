@@ -166,6 +166,9 @@ const (
 	// The subject (an attestation) was received by the platform (carabiner
 	// extension).
 	Predicate_PREDICATE_RECEIVED Predicate = 13
+	// Something was written about the subject (a revision) at its source,
+	// beside it and without changing it: a git note (carabiner extension).
+	Predicate_PREDICATE_ANNOTATED Predicate = 14
 )
 
 // Enum value maps for Predicate.
@@ -185,6 +188,7 @@ var (
 		11: "PREDICATE_PACKAGED",
 		12: "PREDICATE_PUBLISHED",
 		13: "PREDICATE_RECEIVED",
+		14: "PREDICATE_ANNOTATED",
 	}
 	Predicate_value = map[string]int32{
 		"PREDICATE_UNSPECIFIED": 0,
@@ -201,6 +205,7 @@ var (
 		"PREDICATE_PACKAGED":    11,
 		"PREDICATE_PUBLISHED":   12,
 		"PREDICATE_RECEIVED":    13,
+		"PREDICATE_ANNOTATED":   14,
 	}
 )
 
@@ -2902,7 +2907,7 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x14SUBJECT_TYPE_RELEASE\x10\n" +
 	"\x12\x1c\n" +
 	"\x18SUBJECT_TYPE_ATTESTATION\x10\v\x12$\n" +
-	" SUBJECT_TYPE_RESOURCE_DESCRIPTOR\x10\f*\xd8\x02\n" +
+	" SUBJECT_TYPE_RESOURCE_DESCRIPTOR\x10\f*\xf1\x02\n" +
 	"\tPredicate\x12\x19\n" +
 	"\x15PREDICATE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10PREDICATE_QUEUED\x10\x01\x12\x15\n" +
@@ -2918,7 +2923,8 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x12\x16\n" +
 	"\x12PREDICATE_PACKAGED\x10\v\x12\x17\n" +
 	"\x13PREDICATE_PUBLISHED\x10\f\x12\x16\n" +
-	"\x12PREDICATE_RECEIVED\x10\r*o\n" +
+	"\x12PREDICATE_RECEIVED\x10\r\x12\x17\n" +
+	"\x13PREDICATE_ANNOTATED\x10\x0e*o\n" +
 	"\tRunStatus\x12\x1a\n" +
 	"\x16RUN_STATUS_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11RUN_STATUS_QUEUED\x10\x01\x12\x16\n" +

@@ -100,10 +100,13 @@ var collections = []collection{
 	{
 		// A commit is learned when it is pushed and when a change brings
 		// it: opened, given new commits, merged (which makes a commit of
-		// its own). A review or an abandonment brings no commit.
+		// its own). A review or an abandonment brings no commit. It has
+		// something new at its source when it is annotated: what a
+		// workflow attests of a commit lands after the push that told of
+		// it, and a commit a push did not name is told of only then.
 		subject: SubjectType_SUBJECT_TYPE_REVISION,
 		on: slices.Concat(
-			on(SubjectType_SUBJECT_TYPE_REVISION, Predicate_PREDICATE_CREATED),
+			on(SubjectType_SUBJECT_TYPE_REVISION, Predicate_PREDICATE_CREATED, Predicate_PREDICATE_ANNOTATED),
 			on(SubjectType_SUBJECT_TYPE_CHANGE,
 				Predicate_PREDICATE_CREATED, Predicate_PREDICATE_UPDATED, Predicate_PREDICATE_MERGED),
 		),

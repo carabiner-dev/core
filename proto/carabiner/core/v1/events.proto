@@ -654,6 +654,9 @@ enum Predicate {
 	// The subject (an attestation) was received by the platform (carabiner
 	// extension).
 	PREDICATE_RECEIVED = 13;
+	// Something was written about the subject (a revision) at its source,
+	// beside it and without changing it: a git note (carabiner extension).
+	PREDICATE_ANNOTATED = 14;
 }
 
 // RunStatus is the lifecycle state of a run. Its values are the CDEvents run

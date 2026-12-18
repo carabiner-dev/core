@@ -94,11 +94,14 @@ type subjectEvents struct {
 
 // eventSubjects is the catalog by subject, in a stable order.
 var eventSubjects = []subjectEvents{
-	// A commit pushed to a branch.
+	// A commit pushed to a branch, and a commit something was written
+	// about at its source afterwards (annotated, a carabiner extension):
+	// a git note. An annotation is not on a branch, so the event that
+	// tells of one says which branch only when its source knows.
 	{
 		subject:    SubjectType_SUBJECT_TYPE_REVISION,
 		related:    []RelatedKind{inRepository, onBranch},
-		predicates: []Predicate{Predicate_PREDICATE_CREATED},
+		predicates: []Predicate{Predicate_PREDICATE_CREATED, Predicate_PREDICATE_ANNOTATED},
 	},
 	// A tag created; the tagged revision rides along.
 	{

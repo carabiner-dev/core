@@ -72,6 +72,36 @@ func TestAttestationSourcesAreWellFormed(t *testing.T) {
 	}
 }
 
+// A commit annotated is a kind of its own, named as the events are, with
+// the neighborhood of a pushed commit: the repository and, when its source
+// knows it, the branch.
+func TestRevisionAnnotated(t *testing.T) {
+	annotated := &EventType{Subject: SubjectType_SUBJECT_TYPE_REVISION, Predicate: Predicate_PREDICATE_ANNOTATED}
+	kind, ok := LookupEventKind(annotated)
+	if !ok {
+		t.Fatal("revision.annotated is not in the catalog")
+	}
+	if got := SubjectTypeName(kind.Subject) + "." + PredicateName(kind.Predicate); got != "revision.annotated" {
+		t.Errorf("named %q", got)
+	}
+	pushed, _ := LookupEventKind(&EventType{Subject: SubjectType_SUBJECT_TYPE_REVISION, Predicate: Predicate_PREDICATE_CREATED})
+	if len(kind.Attestable()) != len(pushed.Attestable()) {
+		t.Errorf("an annotated commit yields %v, a pushed one %v", kind.Attestable(), pushed.Attestable())
+	}
+	// A note is not on a branch: the event is whole without one.
+	event := &Event{
+		Id: "e1", Source: "github", Type: annotated,
+		Subject: &Subject{Id: "2222222222222222222222222222222222222222", Source: "repository://github.com/acme/widget"},
+		Related: []*RelatedSubject{{
+			Role: SubjectRole_SUBJECT_ROLE_IN_REPOSITORY, Type: SubjectType_SUBJECT_TYPE_REPOSITORY,
+			Descriptor_: &ResourceDescriptor{Id: "6e4699c0-af2a-4922-bcac-bef3b7aeae5d", Uri: "repository://github.com/acme/widget"},
+		}},
+	}
+	if err := ValidateEvent(event); err != nil {
+		t.Errorf("an annotated commit with no branch: %v", err)
+	}
+}
+
 func TestCollects(t *testing.T) {
 	revision := SubjectType_SUBJECT_TYPE_REVISION
 	change := SubjectType_SUBJECT_TYPE_CHANGE
@@ -85,6 +115,10 @@ func TestCollects(t *testing.T) {
 	}{
 		{
 			"a pushed commit", revision, Predicate_PREDICATE_CREATED,
+			[]SubjectKind{{Type: revision, Role: principal}},
+		},
+		{
+			"a commit annotated", revision, Predicate_PREDICATE_ANNOTATED,
 			[]SubjectKind{{Type: revision, Role: principal}},
 		},
 		{

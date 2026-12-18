@@ -310,13 +310,21 @@ renamed or moved is, to its evidence, another repository. Go helpers:
 
 | Subject | Predicates | Related subjects (role → type) | A rule may attest over |
 |---------|------------|--------------------------------|------------------------|
-| revision | created | inRepository → repository, onBranch → branch | the revision, inRepository → repository, onBranch → branch |
+| revision | created, annotated | inRepository → repository, onBranch → branch | the revision, inRepository → repository, onBranch → branch |
 | tag | created | inRepository → repository, tagged → revision | the tag, inRepository → repository, tagged → revision |
 | release | created, updated | inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact | the release, inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact |
 | pipelineRun | queued, started, finished | inRepository → repository, head → revision | the run, inRepository → repository, head → revision |
 | change | created, updated, reviewed, merged, abandoned | inRepository → repository, head → revision, base → revision, sourceBranch → branch, targetBranch → branch, merge → revision | the change, inRepository → repository, head → revision, sourceBranch → branch, targetBranch → branch, merge → revision |
 | artifact | packaged, published | inRepository → repository, builtFrom → revision, producedBy → pipelineRun, releasedAs → tag, inRelease → release | the artifact, inRepository → repository, builtFrom → revision, releasedAs → tag |
 | attestation | received | inRepository → repository, about → resourceDescriptor | the attestation, inRepository → repository, about → resourceDescriptor |
+
+A revision is **annotated** (`revision.annotated`, a carabiner extension,
+2026-12-18; CDEvents has no word for it) when something is written about it
+at its source, beside it and without changing it: a git note. It is how the
+platform learns that a commit has evidence it did not have when it was
+pushed, which is the usual order: a workflow attests a commit after the push
+that started it. One event per commit annotated. A note is on no branch, so
+the event names one only when its source knows.
 
 An **artifact** (the CDEvents subject; `Artifact` in the proto) is a product
 of a repository: a binary, a package, an image, known by its content
@@ -416,7 +424,7 @@ there is something new at its source.
 
 | Subject | Asked on | Which subject of the event | Default sources |
 |---|---|---|---|
-| revision | `revision.created` | the revision | `note` |
+| revision | `revision.created`, `revision.annotated` | the revision | `note` |
 | | `change.created`, `change.updated`, `change.merged` | its head and its merge revision | |
 | tag | `release.created`, `release.updated` | the tag it is released as | `release` |
 
