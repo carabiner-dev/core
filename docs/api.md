@@ -411,6 +411,8 @@ catalog's sources; it does not define one.
 |---|---|---|---|---|
 | `note` | a revision | the attestations in the commit's git notes | any | contents |
 | `release` | a tag | the attestations among its release's assets, and the one the system makes of an immutable release | `github` | contents |
+| `github` | an artifact | the attestations GitHub keeps in its own store, by the artifact's digest | `github` | attestations |
+| `actions` | a pipeline run | the attestations among the artifacts the workflow run uploaded | `github` | runs |
 
 A source is named as the attestation repository that reads it is in the
 collector library. Everything a fetch needs is taken from the event: the
@@ -427,13 +429,23 @@ there is something new at its source.
 | revision | `revision.created`, `revision.annotated` | the revision | `note` |
 | | `change.created`, `change.updated`, `change.merged` | its head and its merge revision | |
 | tag | `release.created`, `release.updated` | the tag it is released as | `release` |
+| artifact | `artifact.packaged`, `artifact.published` | the artifact | `github` |
+| pipeline run | `pipelineRun.finished` | the run | `actions` |
 
 Only what an event is about is asked about (its attestable subjects), never
 where something came from: a change's base and the commit a release tags
 were asked about when they were pushed. A review or an abandonment brings no
 commit, and a tag has nothing at its source until it is released. Assets are
 added to a release after it is made, which is why it is asked again when it
-changes.
+changes. A run is asked about once it is finished, when it has left what it
+will leave, and an artifact when a run makes it and when it is put
+somewhere.
+
+What a source needs is one of three things (2026-12-18): **contents** (the
+code and what is kept with it: git objects and references, releases and
+their assets), **runs** (the runs of the system's pipelines and what they
+leave behind) and **attestations** (the ones the system keeps itself, in a
+store of its own).
 
 **Where** is the account's: for each type of subject a list of sources, in
 order, the defaults above when it sets none. An empty list asks nothing.

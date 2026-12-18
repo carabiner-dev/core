@@ -48,6 +48,12 @@ const (
 	// SourceAccessContents is the code and what is kept with it: git
 	// objects and references, releases and their assets.
 	SourceAccessContents SourceAccess = "contents"
+	// SourceAccessRuns is the runs of the system's pipelines and what
+	// they leave behind: a workflow run's artifacts.
+	SourceAccessRuns SourceAccess = "runs"
+	// SourceAccessAttestations is the attestations the system keeps
+	// itself, in a store of its own, about what was built in it.
+	SourceAccessAttestations SourceAccess = "attestations"
 )
 
 // The sources of the catalog, by name.
@@ -57,6 +63,12 @@ const (
 	// SourceRelease reads the attestations among a release's assets and
 	// the attestation the system makes of an immutable release.
 	SourceRelease = "release"
+	// SourceGitHub reads the attestations GitHub keeps in its own store
+	// about an artifact, by the artifact's digest.
+	SourceGitHub = "github"
+	// SourceActions reads the attestations among the artifacts a
+	// workflow run of GitHub Actions uploaded.
+	SourceActions = "actions"
 )
 
 // SystemGitHub is the registry's name of GitHub as a source system.
@@ -73,6 +85,18 @@ var attestationSources = []AttestationSource{
 		Subject: SubjectType_SUBJECT_TYPE_TAG,
 		Systems: []string{SystemGitHub},
 		Needs:   []SourceAccess{SourceAccessContents},
+	},
+	{
+		Name:    SourceGitHub,
+		Subject: SubjectType_SUBJECT_TYPE_ARTIFACT,
+		Systems: []string{SystemGitHub},
+		Needs:   []SourceAccess{SourceAccessAttestations},
+	},
+	{
+		Name:    SourceActions,
+		Subject: SubjectType_SUBJECT_TYPE_PIPELINE_RUN,
+		Systems: []string{SystemGitHub},
+		Needs:   []SourceAccess{SourceAccessRuns},
 	},
 }
 
@@ -120,6 +144,21 @@ var collections = []collection{
 		on: on(SubjectType_SUBJECT_TYPE_RELEASE,
 			Predicate_PREDICATE_CREATED, Predicate_PREDICATE_UPDATED),
 		defaults: []string{SourceRelease},
+	},
+	{
+		// An artifact is learned when a run makes it and when it is put
+		// somewhere: what built it attests it at about that time.
+		subject: SubjectType_SUBJECT_TYPE_ARTIFACT,
+		on: on(SubjectType_SUBJECT_TYPE_ARTIFACT,
+			Predicate_PREDICATE_PACKAGED, Predicate_PREDICATE_PUBLISHED),
+		defaults: []string{SourceGitHub},
+	},
+	{
+		// A run has left what it will leave once it is finished.
+		subject: SubjectType_SUBJECT_TYPE_PIPELINE_RUN,
+		on: on(SubjectType_SUBJECT_TYPE_PIPELINE_RUN,
+			Predicate_PREDICATE_FINISHED),
+		defaults: []string{SourceActions},
 	},
 }
 

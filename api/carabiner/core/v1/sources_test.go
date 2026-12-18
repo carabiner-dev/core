@@ -150,8 +150,22 @@ func TestCollects(t *testing.T) {
 			[]SubjectKind{{Type: SubjectType_SUBJECT_TYPE_TAG, Role: SubjectRole_SUBJECT_ROLE_RELEASED_AS}},
 		},
 		{"a tag alone has nothing at its source yet", SubjectType_SUBJECT_TYPE_TAG, Predicate_PREDICATE_CREATED, nil},
-		{"a run", SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Predicate_PREDICATE_FINISHED, nil},
-		{"an artifact", SubjectType_SUBJECT_TYPE_ARTIFACT, Predicate_PREDICATE_PUBLISHED, nil},
+		{
+			// The run alone: the commit it ran on was asked about when
+			// it was pushed, and again when it was annotated.
+			"a run finished", SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Predicate_PREDICATE_FINISHED,
+			[]SubjectKind{{Type: SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Role: principal}},
+		},
+		{"a run that has only started has left nothing", SubjectType_SUBJECT_TYPE_PIPELINE_RUN, Predicate_PREDICATE_STARTED, nil},
+		{
+			// The artifact alone, not the tag it was released as.
+			"an artifact published", SubjectType_SUBJECT_TYPE_ARTIFACT, Predicate_PREDICATE_PUBLISHED,
+			[]SubjectKind{{Type: SubjectType_SUBJECT_TYPE_ARTIFACT, Role: principal}},
+		},
+		{
+			"an artifact packaged", SubjectType_SUBJECT_TYPE_ARTIFACT, Predicate_PREDICATE_PACKAGED,
+			[]SubjectKind{{Type: SubjectType_SUBJECT_TYPE_ARTIFACT, Role: principal}},
+		},
 		// What the store was just given is not asked for at the source.
 		{"an attestation received", SubjectType_SUBJECT_TYPE_ATTESTATION, Predicate_PREDICATE_RECEIVED, nil},
 	} {
@@ -182,8 +196,14 @@ func TestDefaultAttestationSources(t *testing.T) {
 	if got := DefaultAttestationSources(SubjectType_SUBJECT_TYPE_TAG); !slices.Equal(got, []string{SourceRelease}) {
 		t.Errorf("a tag defaults to %v", got)
 	}
-	if got := DefaultAttestationSources(SubjectType_SUBJECT_TYPE_ARTIFACT); got != nil {
-		t.Errorf("an artifact has no sources yet, got %v", got)
+	if got := DefaultAttestationSources(SubjectType_SUBJECT_TYPE_ARTIFACT); !slices.Equal(got, []string{SourceGitHub}) {
+		t.Errorf("an artifact defaults to %v", got)
+	}
+	if got := DefaultAttestationSources(SubjectType_SUBJECT_TYPE_PIPELINE_RUN); !slices.Equal(got, []string{SourceActions}) {
+		t.Errorf("a run defaults to %v", got)
+	}
+	if got := DefaultAttestationSources(SubjectType_SUBJECT_TYPE_CHANGE); got != nil {
+		t.Errorf("a change has no sources, got %v", got)
 	}
 }
 
@@ -206,7 +226,11 @@ func TestValidateAttestationSources(t *testing.T) {
 		{"not in the catalog", revision, SystemGitHub, []string{"https"}, "https"},
 		{"of another type", revision, SystemGitHub, []string{SourceRelease}, SourceRelease},
 		{"twice", revision, SystemGitHub, []string{SourceNote, SourceNote}, SourceNote},
-		{"a type with no sources", SubjectType_SUBJECT_TYPE_ARTIFACT, SystemGitHub, nil, "-"},
+		{"github's store, about an artifact", SubjectType_SUBJECT_TYPE_ARTIFACT, SystemGitHub, []string{SourceGitHub}, ""},
+		{"github's store elsewhere", SubjectType_SUBJECT_TYPE_ARTIFACT, otherSystem, []string{SourceGitHub}, SourceGitHub},
+		{"a run's artifacts", SubjectType_SUBJECT_TYPE_PIPELINE_RUN, SystemGitHub, []string{SourceActions}, ""},
+		{"a run's artifacts, about a commit", revision, SystemGitHub, []string{SourceActions}, SourceActions},
+		{"a type with no sources", SubjectType_SUBJECT_TYPE_CHANGE, SystemGitHub, nil, "-"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := ValidateAttestationSources(tc.subject, tc.system, tc.sources...)
@@ -238,6 +262,11 @@ func TestSourceNeeds(t *testing.T) {
 	got := SourceNeeds(SourceNote, SourceRelease, "unknown")
 	if !slices.Equal(got, []SourceAccess{SourceAccessContents}) {
 		t.Errorf("notes and releases need %v", got)
+	}
+	// Each once, sorted, whatever the order asked in.
+	got = SourceNeeds(SourceActions, SourceGitHub, SourceNote, SourceActions)
+	if !slices.Equal(got, []SourceAccess{SourceAccessAttestations, SourceAccessContents, SourceAccessRuns}) {
+		t.Errorf("every source needs %v", got)
 	}
 }
 
