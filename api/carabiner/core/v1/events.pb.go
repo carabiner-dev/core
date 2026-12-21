@@ -2484,6 +2484,9 @@ func (x *Reference) GetExternalId() string {
 // Actor is a participant in an event (a run trigger-er, a change author, …). It
 // is the CI/CD-agnostic subset that any source system can populate; system-
 // specific actor detail belongs in the event's system_data.
+//
+// It says who did something. It is not how the platform identifies anyone:
+// grants, tokens and signatures name a principal.
 type Actor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// id is the actor's stable identifier in its source system, as a string so it
@@ -2506,7 +2509,20 @@ type Actor struct {
 	// names the actor, "<username>@<system>"; with id it identifies it, as a
 	// username can be renamed and taken by another. Set by the link that
 	// emits the event.
-	System        string `protobuf:"bytes,7,opt,name=system,proto3" json:"system,omitempty"`
+	System string `protobuf:"bytes,7,opt,name=system,proto3" json:"system,omitempty"`
+	// principal is the platform principal the actor is, or acts for: a user
+	// ("user:puerco@users.carabiner.dev") or a service account
+	// ("serviceAccount:carabiner-source@acme.auth.carabiner.dev"), in the
+	// form their certificates carry. An actor has up to two faces: the
+	// account at the source (system, id, username) and the principal of the
+	// platform. Someone outside the platform has the first alone; the
+	// platform acting through a source account (a bot) has both; something
+	// done in the platform itself has the second alone.
+	//
+	// It is set by whoever knows it and never by the source's word: the
+	// link, for what the platform did through it; whoever reads the events,
+	// for an account a platform user has linked. Nothing sets it today.
+	Principal     string `protobuf:"bytes,8,opt,name=principal,proto3" json:"principal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2586,6 +2602,13 @@ func (x *Actor) GetUrl() string {
 func (x *Actor) GetSystem() string {
 	if x != nil {
 		return x.System
+	}
+	return ""
+}
+
+func (x *Actor) GetPrincipal() string {
+	if x != nil {
+		return x.Principal
 	}
 	return ""
 }
@@ -2887,7 +2910,7 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x1f\n" +
 	"\vexternal_id\x18\x03 \x01(\tR\n" +
-	"externalId\"\xb9\x01\n" +
+	"externalId\"\xd7\x01\n" +
 	"\x05Actor\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x12\n" +
@@ -2895,7 +2918,8 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x05email\x18\x04 \x01(\tR\x05email\x120\n" +
 	"\x04type\x18\x05 \x01(\x0e2\x1c.carabiner.core.v1.ActorTypeR\x04type\x12\x10\n" +
 	"\x03url\x18\x06 \x01(\tR\x03url\x12\x16\n" +
-	"\x06system\x18\a \x01(\tR\x06system\"\xf1\x02\n" +
+	"\x06system\x18\a \x01(\tR\x06system\x12\x1c\n" +
+	"\tprincipal\x18\b \x01(\tR\tprincipal\"\xf1\x02\n" +
 	"\x12ResourceDescriptor\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03uri\x18\x02 \x01(\tR\x03uri\x12I\n" +

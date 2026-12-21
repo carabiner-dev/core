@@ -28,3 +28,21 @@ func TestActorHandleAndIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestActorOfPlatform(t *testing.T) {
+	t.Parallel()
+	const principal = "serviceAccount:carabiner-source@acme.auth.carabiner.dev"
+	// The platform acting through a source account has both faces.
+	bot := &Actor{System: otherSystem, Id: "99", Username: "binerbot", Type: ActorType_ACTOR_TYPE_BOT, Principal: principal}
+	if !bot.OfPlatform() || !bot.Identified() || bot.Handle() != "binerbot@"+otherSystem {
+		t.Errorf("bot = %v / %v / %q, want both faces", bot.OfPlatform(), bot.Identified(), bot.Handle())
+	}
+	// Something done in the platform itself has the principal alone.
+	if own := (&Actor{Principal: principal}); !own.OfPlatform() || own.Identified() || own.Handle() != "" {
+		t.Errorf("platform actor = %v / %v / %q, want the principal alone", own.OfPlatform(), own.Identified(), own.Handle())
+	}
+	var nobody *Actor
+	if (&Actor{System: otherSystem, Id: "1", Username: "someone"}).OfPlatform() || nobody.OfPlatform() {
+		t.Error("an outsider is taken for a principal of the platform")
+	}
+}

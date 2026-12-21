@@ -521,6 +521,9 @@ message Reference {
 // Actor is a participant in an event (a run trigger-er, a change author, …). It
 // is the CI/CD-agnostic subset that any source system can populate; system-
 // specific actor detail belongs in the event's system_data.
+//
+// It says who did something. It is not how the platform identifies anyone:
+// grants, tokens and signatures name a principal.
 message Actor {
 	// id is the actor's stable identifier in its source system, as a string so it
 	// can hold a numeric id (GitHub/GitLab), a URI, or an email. An actor
@@ -549,6 +552,20 @@ message Actor {
 	// username can be renamed and taken by another. Set by the link that
 	// emits the event.
 	string system = 7;
+
+	// principal is the platform principal the actor is, or acts for: a user
+	// ("user:puerco@users.carabiner.dev") or a service account
+	// ("serviceAccount:carabiner-source@acme.auth.carabiner.dev"), in the
+	// form their certificates carry. An actor has up to two faces: the
+	// account at the source (system, id, username) and the principal of the
+	// platform. Someone outside the platform has the first alone; the
+	// platform acting through a source account (a bot) has both; something
+	// done in the platform itself has the second alone.
+	//
+	// It is set by whoever knows it and never by the source's word: the
+	// link, for what the platform did through it; whoever reads the events,
+	// for an account a platform user has linked. Nothing sets it today.
+	string principal = 8;
 }
 
 // ResourceDescriptor identifies a resource by coordinates without carrying its

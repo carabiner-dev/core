@@ -23,3 +23,9 @@ func (a *Actor) Handle() string {
 func (a *Actor) Identified() bool {
 	return a.GetSystem() != "" && a.GetId() != ""
 }
+
+// OfPlatform reports whether the actor is, or acts for, a principal of the
+// platform: a user or a service account.
+func (a *Actor) OfPlatform() bool {
+	return a.GetPrincipal() != ""
+}
