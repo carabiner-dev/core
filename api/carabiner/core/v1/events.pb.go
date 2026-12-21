@@ -2487,7 +2487,9 @@ func (x *Reference) GetExternalId() string {
 type Actor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// id is the actor's stable identifier in its source system, as a string so it
-	// can hold a numeric id (GitHub/GitLab), a URI, or an email.
+	// can hold a numeric id (GitHub/GitLab), a URI, or an email. An actor
+	// without one is a claim, not an account the source vouches for: the
+	// author of a commit, whom git names by name and email.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// username is the actor's handle/login.
 	Username string `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
@@ -2498,7 +2500,13 @@ type Actor struct {
 	// type is the kind of actor (user, bot, app, …).
 	Type ActorType `protobuf:"varint,5,opt,name=type,proto3,enum=carabiner.core.v1.ActorType" json:"type,omitempty"`
 	// url is the actor's profile URL.
-	Url           string `protobuf:"bytes,6,opt,name=url,proto3" json:"url,omitempty"`
+	Url string `protobuf:"bytes,6,opt,name=url,proto3" json:"url,omitempty"`
+	// system is the source system the actor is an account of, by the name
+	// the platform gives it: "github" for public GitHub. With username it
+	// names the actor, "<username>@<system>"; with id it identifies it, as a
+	// username can be renamed and taken by another. Set by the link that
+	// emits the event.
+	System        string `protobuf:"bytes,7,opt,name=system,proto3" json:"system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2571,6 +2579,13 @@ func (x *Actor) GetType() ActorType {
 func (x *Actor) GetUrl() string {
 	if x != nil {
 		return x.Url
+	}
+	return ""
+}
+
+func (x *Actor) GetSystem() string {
+	if x != nil {
+		return x.System
 	}
 	return ""
 }
@@ -2872,14 +2887,15 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x1f\n" +
 	"\vexternal_id\x18\x03 \x01(\tR\n" +
-	"externalId\"\xa1\x01\n" +
+	"externalId\"\xb9\x01\n" +
 	"\x05Actor\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
 	"\x05email\x18\x04 \x01(\tR\x05email\x120\n" +
 	"\x04type\x18\x05 \x01(\x0e2\x1c.carabiner.core.v1.ActorTypeR\x04type\x12\x10\n" +
-	"\x03url\x18\x06 \x01(\tR\x03url\"\xf1\x02\n" +
+	"\x03url\x18\x06 \x01(\tR\x03url\x12\x16\n" +
+	"\x06system\x18\a \x01(\tR\x06system\"\xf1\x02\n" +
 	"\x12ResourceDescriptor\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03uri\x18\x02 \x01(\tR\x03uri\x12I\n" +

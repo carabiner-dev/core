@@ -523,7 +523,9 @@ message Reference {
 // specific actor detail belongs in the event's system_data.
 message Actor {
 	// id is the actor's stable identifier in its source system, as a string so it
-	// can hold a numeric id (GitHub/GitLab), a URI, or an email.
+	// can hold a numeric id (GitHub/GitLab), a URI, or an email. An actor
+	// without one is a claim, not an account the source vouches for: the
+	// author of a commit, whom git names by name and email.
 	string id = 1;
 
 	// username is the actor's handle/login.
@@ -540,6 +542,13 @@ message Actor {
 
 	// url is the actor's profile URL.
 	string url = 6;
+
+	// system is the source system the actor is an account of, by the name
+	// the platform gives it: "github" for public GitHub. With username it
+	// names the actor, "<username>@<system>"; with id it identifies it, as a
+	// username can be renamed and taken by another. Set by the link that
+	// emits the event.
+	string system = 7;
 }
 
 // ResourceDescriptor identifies a resource by coordinates without carrying its
