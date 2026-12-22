@@ -71,8 +71,45 @@ const (
 	SourceActions = "actions"
 )
 
-// SystemGitHub is the registry's name of GitHub as a source system.
-const SystemGitHub = "github"
+// The source systems whose names the registry keeps. A kept name is the
+// same system in every organization and belongs to it alone: the registry
+// gives it to a system of that type only, the type being the same word,
+// and to no other. A self-hosted instance of the same software (a GitHub
+// Enterprise Server, a GitLab of one's own) is another system under a
+// name of the organization's choosing.
+const (
+	// SystemGitHub is public GitHub (github.com).
+	SystemGitHub = "github"
+	// SystemGitLab is public GitLab (gitlab.com).
+	SystemGitLab = "gitlab"
+	// SystemBitbucket is Bitbucket Cloud (bitbucket.org).
+	SystemBitbucket = "bitbucket"
+	// SystemAzureDevOps is Azure DevOps Services (dev.azure.com).
+	SystemAzureDevOps = "azuredevops"
+	// SystemCodeberg is Codeberg (codeberg.org).
+	SystemCodeberg = "codeberg"
+	// SystemCarabiner is the platform itself, should it ever be where a
+	// repository lives. No such system exists; the name is kept from
+	// meaning anything else.
+	SystemCarabiner = "carabiner"
+)
+
+// reservedSystems are the names ReservedSystem answers for.
+var reservedSystems = []string{
+	SystemGitHub, SystemGitLab, SystemBitbucket, SystemAzureDevOps, SystemCodeberg, SystemCarabiner,
+}
+
+// ReservedSystems lists the names the registry keeps for the systems
+// above.
+func ReservedSystems() []string {
+	return slices.Clone(reservedSystems)
+}
+
+// ReservedSystem tells whether name is kept, as a system's name or as its
+// type.
+func ReservedSystem(name string) bool {
+	return slices.Contains(reservedSystems, name)
+}
 
 var attestationSources = []AttestationSource{
 	{

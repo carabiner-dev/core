@@ -11,7 +11,7 @@ import (
 
 const (
 	// otherSystem is a source system that is not GitHub.
-	otherSystem = "gitlab"
+	otherSystem = SystemGitLab
 	changed     = "changed"
 )
 
@@ -289,5 +289,27 @@ func TestAttestationSourcesAreCopies(t *testing.T) {
 	}
 	if got := DefaultAttestationSources(SubjectType_SUBJECT_TYPE_REVISION); got[0] != SourceNote {
 		t.Errorf("the defaults changed: %v", got)
+	}
+}
+
+// The kept names are kept, and the list handed out is the caller's own.
+func TestReservedSystems(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]bool{
+		SystemGitHub: true, SystemGitLab: true, SystemBitbucket: true,
+		SystemAzureDevOps: true, SystemCodeberg: true, SystemCarabiner: true,
+		"github.com": false, "gitlab.com": false, "GitHub": false, "ci": false, "": false,
+	} {
+		if got := ReservedSystem(name); got != want {
+			t.Errorf("ReservedSystem(%q) = %v, want %v", name, got, want)
+		}
+	}
+	list := ReservedSystems()
+	if len(list) != 6 {
+		t.Fatalf("ReservedSystems() = %v, want the six kept names", list)
+	}
+	list[0] = "taken"
+	if !ReservedSystem(SystemGitHub) || ReservedSystem("taken") {
+		t.Error("a caller's change to the list reached the registry's")
 	}
 }
