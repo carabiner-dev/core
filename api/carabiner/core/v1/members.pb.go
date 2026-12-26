@@ -170,10 +170,15 @@ const (
 	// A tag; the subject is the tagged commit's digest, and tag.created
 	// makes a new one.
 	TargetSubjectType_TARGET_SUBJECT_TYPE_TAG TargetSubjectType = 2
-	// A release; the subjects are its artifacts, one result per artifact
-	// digest, rolled up per release, evaluated when the release's
-	// artifacts are known.
+	// A release; the subject is the digest of the commit the release's tag
+	// is on, and release.created makes a new one. Its artifacts are the
+	// ARTIFACT type's.
 	TargetSubjectType_TARGET_SUBJECT_TYPE_RELEASE TargetSubjectType = 3
+	// An artifact a repository produces, in a release or not; the subject
+	// is the artifact, by any of its content digests, and artifact.packaged
+	// and artifact.published make a new one (platform docs/evaluation,
+	// "Artifacts as a subject").
+	TargetSubjectType_TARGET_SUBJECT_TYPE_ARTIFACT TargetSubjectType = 4
 )
 
 // Enum value maps for TargetSubjectType.
@@ -183,12 +188,14 @@ var (
 		1: "TARGET_SUBJECT_TYPE_COMMIT",
 		2: "TARGET_SUBJECT_TYPE_TAG",
 		3: "TARGET_SUBJECT_TYPE_RELEASE",
+		4: "TARGET_SUBJECT_TYPE_ARTIFACT",
 	}
 	TargetSubjectType_value = map[string]int32{
 		"TARGET_SUBJECT_TYPE_UNSPECIFIED": 0,
 		"TARGET_SUBJECT_TYPE_COMMIT":      1,
 		"TARGET_SUBJECT_TYPE_TAG":         2,
 		"TARGET_SUBJECT_TYPE_RELEASE":     3,
+		"TARGET_SUBJECT_TYPE_ARTIFACT":    4,
 	}
 )
 
@@ -550,7 +557,7 @@ type TargetAnchor_CodebaseId struct {
 type TargetAnchor_ArtifactId struct {
 	// artifact_id anchors on one artifact a repository published.
 	// Retired 2026-11-29: an artifact statement is a repository anchor
-	// with a release subject; stored anchors keep resolving.
+	// with an artifact subject; stored anchors keep resolving.
 	ArtifactId string `protobuf:"bytes,5,opt,name=artifact_id,json=artifactId,proto3,oneof"`
 }
 
@@ -574,7 +581,9 @@ type TargetSubject struct {
 	Type TargetSubjectType `protobuf:"varint,1,opt,name=type,proto3,enum=carabiner.core.v1.TargetSubjectType" json:"type,omitempty"`
 	// qualifier narrows the type: for COMMIT a branch name, empty meaning
 	// the repository's default branch; for TAG a glob over tag names
-	// ("v*"), empty meaning every tag; for RELEASE it must be empty.
+	// ("v*"), empty meaning every tag; for RELEASE it must be empty; for
+	// ARTIFACT "released", the artifacts of a release alone, or empty,
+	// every artifact.
 	Qualifier     string `protobuf:"bytes,2,opt,name=qualifier,proto3" json:"qualifier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -668,12 +677,13 @@ const file_carabiner_core_v1_members_proto_rawDesc = "" +
 	"\x17MEMBER_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16MEMBER_KIND_REPOSITORY\x10\x01\x12\x18\n" +
 	"\x14MEMBER_KIND_CODEBASE\x10\x02\x12\x18\n" +
-	"\x14MEMBER_KIND_ARTIFACT\x10\x03*\x96\x01\n" +
+	"\x14MEMBER_KIND_ARTIFACT\x10\x03*\xb8\x01\n" +
 	"\x11TargetSubjectType\x12#\n" +
 	"\x1fTARGET_SUBJECT_TYPE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aTARGET_SUBJECT_TYPE_COMMIT\x10\x01\x12\x1b\n" +
 	"\x17TARGET_SUBJECT_TYPE_TAG\x10\x02\x12\x1f\n" +
-	"\x1bTARGET_SUBJECT_TYPE_RELEASE\x10\x03B\xc5\x01\n" +
+	"\x1bTARGET_SUBJECT_TYPE_RELEASE\x10\x03\x12 \n" +
+	"\x1cTARGET_SUBJECT_TYPE_ARTIFACT\x10\x04B\xc5\x01\n" +
 	"\x15com.carabiner.core.v1B\fMembersProtoP\x01Z8github.com/carabiner-dev/core/api/carabiner/core/v1;core\xa2\x02\x03CCX\xaa\x02\x11Carabiner.Core.V1\xca\x02\x11Carabiner\\Core\\V1\xe2\x02\x1dCarabiner\\Core\\V1\\GPBMetadata\xea\x02\x13Carabiner::Core::V1b\x06proto3"
 
 var (

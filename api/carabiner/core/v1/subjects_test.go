@@ -25,6 +25,10 @@ func releaseSubject() *TargetSubject {
 	return &TargetSubject{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_RELEASE}
 }
 
+func artifactSubject(qualifier string) *TargetSubject {
+	return &TargetSubject{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_ARTIFACT, Qualifier: qualifier}
+}
+
 func TestTargetSubjectValidate(t *testing.T) {
 	for _, ok := range []*TargetSubject{
 		nil, // absent: commits of the default branch
@@ -34,6 +38,8 @@ func TestTargetSubjectValidate(t *testing.T) {
 		tagSubject("v*"),
 		tagSubject("v[0-9].*"),
 		releaseSubject(),
+		artifactSubject(""),
+		artifactSubject(TargetQualifierReleased),
 	} {
 		if err := ok.Validate(); err != nil {
 			t.Errorf("Validate(%v) = %v, want nil", ok, err)
@@ -43,6 +49,7 @@ func TestTargetSubjectValidate(t *testing.T) {
 		{}, // set but no type
 		tagSubject("v["),
 		{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_RELEASE, Qualifier: "v1"},
+		artifactSubject("v*"),
 		{Type: TargetSubjectType(99)},
 	} {
 		if err := bad.Validate(); !errors.Is(err, ErrInvalidTargetSubject) {
@@ -94,6 +101,17 @@ func TestTargetSubjectMatchesTag(t *testing.T) {
 	for _, c := range cases {
 		if got := c.subject.MatchesTag(c.tag); got != c.want {
 			t.Errorf("MatchesTag(%v, %q) = %v, want %v", c.subject, c.tag, got, c.want)
+		}
+	}
+}
+
+func TestTargetSubjectReleasedOnly(t *testing.T) {
+	if !artifactSubject(TargetQualifierReleased).ReleasedOnly() {
+		t.Error("an artifact subject qualified released admits every artifact")
+	}
+	for _, s := range []*TargetSubject{nil, artifactSubject(""), releaseSubject(), commitSubject(TargetQualifierReleased)} {
+		if s.ReleasedOnly() {
+			t.Errorf("%v admits only released artifacts", s)
 		}
 	}
 }

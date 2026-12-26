@@ -122,7 +122,7 @@ message TargetAnchor {
 		string codebase_id = 4;
 		// artifact_id anchors on one artifact a repository published.
 		// Retired 2026-11-29: an artifact statement is a repository anchor
-		// with a release subject; stored anchors keep resolving.
+		// with an artifact subject; stored anchors keep resolving.
 		string artifact_id = 5;
 	}
 }
@@ -139,10 +139,15 @@ enum TargetSubjectType {
 	// A tag; the subject is the tagged commit's digest, and tag.created
 	// makes a new one.
 	TARGET_SUBJECT_TYPE_TAG = 2;
-	// A release; the subjects are its artifacts, one result per artifact
-	// digest, rolled up per release, evaluated when the release's
-	// artifacts are known.
+	// A release; the subject is the digest of the commit the release's tag
+	// is on, and release.created makes a new one. Its artifacts are the
+	// ARTIFACT type's.
 	TARGET_SUBJECT_TYPE_RELEASE = 3;
+	// An artifact a repository produces, in a release or not; the subject
+	// is the artifact, by any of its content digests, and artifact.packaged
+	// and artifact.published make a new one (platform docs/evaluation,
+	// "Artifacts as a subject").
+	TARGET_SUBJECT_TYPE_ARTIFACT = 4;
 }
 
 // TargetSubject is the hashable subjects a compliance target is checked
@@ -155,6 +160,8 @@ message TargetSubject {
 
 	// qualifier narrows the type: for COMMIT a branch name, empty meaning
 	// the repository's default branch; for TAG a glob over tag names
-	// ("v*"), empty meaning every tag; for RELEASE it must be empty.
+	// ("v*"), empty meaning every tag; for RELEASE it must be empty; for
+	// ARTIFACT "released", the artifacts of a release alone, or empty,
+	// every artifact.
 	string qualifier = 2;
 }

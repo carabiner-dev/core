@@ -9,13 +9,17 @@ import (
 	"path"
 )
 
+// TargetQualifierReleased is the qualifier of an artifact subject that
+// narrows it to the artifacts of a release.
+const TargetQualifierReleased = "released"
+
 // ErrInvalidTargetSubject is returned by TargetSubject.Validate.
 var ErrInvalidTargetSubject = errors.New("invalid target subject")
 
 // Validate checks a target's subject: a set subject names one type, and
 // its qualifier follows the type's rule (a branch for commits, a glob for
-// tags, nothing for a release). An absent subject is valid: it reads as
-// commits of the default branch.
+// tags, nothing for a release, "released" or nothing for artifacts). An
+// absent subject is valid: it reads as commits of the default branch.
 func (s *TargetSubject) Validate() error {
 	if s == nil {
 		return nil
@@ -29,6 +33,10 @@ func (s *TargetSubject) Validate() error {
 	case TargetSubjectType_TARGET_SUBJECT_TYPE_RELEASE:
 		if s.GetQualifier() != "" {
 			return fmt.Errorf("%w: a release subject takes no qualifier", ErrInvalidTargetSubject)
+		}
+	case TargetSubjectType_TARGET_SUBJECT_TYPE_ARTIFACT:
+		if q := s.GetQualifier(); q != "" && q != TargetQualifierReleased {
+			return fmt.Errorf("%w: an artifact subject takes %q or no qualifier, not %q", ErrInvalidTargetSubject, TargetQualifierReleased, q)
 		}
 	case TargetSubjectType_TARGET_SUBJECT_TYPE_UNSPECIFIED:
 		return fmt.Errorf("%w: no type set", ErrInvalidTargetSubject)
@@ -73,4 +81,11 @@ func (s *TargetSubject) MatchesTag(name string) bool {
 	}
 	ok, err := path.Match(q, name)
 	return err == nil && ok
+}
+
+// ReleasedOnly reports whether an artifact subject admits only the
+// artifacts of a release. It is false for every artifact, and for any
+// other type.
+func (s *TargetSubject) ReleasedOnly() bool {
+	return s.GetType() == TargetSubjectType_TARGET_SUBJECT_TYPE_ARTIFACT && s.GetQualifier() == TargetQualifierReleased
 }
