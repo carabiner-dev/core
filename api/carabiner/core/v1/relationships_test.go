@@ -73,6 +73,8 @@ func TestValidateProjectRelationship(t *testing.T) {
 		{"repository has a test repository", repoRef("r1"), repoRef("r2"), RelationshipHasTest, ""},
 		{"other with a comment", repoRef("r1"), repoRef("r2"), RelationshipOther, "shares a release train"},
 		{"a component of the main repository", repoRef("r1"), codebaseRef("c1"), RelationshipComponent, ""},
+		{"the project as a whole depends on a repository", projectRef(), repoRef("r2"), RelationshipDependsOn, ""},
+		{"the project as a whole uses a tool", projectRef(), repoRef("r2"), RelationshipUsesTool, ""},
 	}
 	for _, c := range valid {
 		if err := ValidateProjectRelationship(c.from, c.to, c.typ, c.comment); err != nil {
@@ -95,7 +97,8 @@ func TestValidateProjectRelationship(t *testing.T) {
 		{"project describes itself", projectRef(), projectRef(), RelationshipDescribes, ""},
 		{"a member relates to itself", repoRef("r1"), repoRef("r1"), RelationshipDependsOn, ""},
 		{"a member describes", repoRef("r1"), repoRef("r2"), RelationshipDescribes, ""},
-		{"the project depends on a member", projectRef(), repoRef("r2"), RelationshipDependsOn, ""},
+		{"the project has a variant", projectRef(), repoRef("r2"), RelationshipHasVariant, ""},
+		{"the project has a component", projectRef(), repoRef("r2"), RelationshipComponent, ""},
 		{"other without a comment", repoRef("r1"), repoRef("r2"), RelationshipOther, ""},
 	}
 	for _, c := range invalid {

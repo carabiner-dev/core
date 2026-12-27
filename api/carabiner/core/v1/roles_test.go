@@ -216,3 +216,41 @@ func TestDeriveMemberRolesWithoutRoots(t *testing.T) {
 		t.Errorf("b in a rooted project = %v, want unrelated and reached by nothing", pos)
 	}
 }
+
+// What the project as a whole uses takes its position from the roots, and
+// in a project with no root from being pointed at: how a repository of
+// another project the project refers to is positioned.
+func TestDeriveMemberRolesFromTheProject(t *testing.T) {
+	const keyTool = "repository:tool"
+	edges := []Edge{
+		edge(projectRef(), repoRef("a"), RelationshipDescribes),
+		edge(projectRef(), repoRef("lib"), RelationshipDependsOn),
+		edge(projectRef(), repoRef("tool"), RelationshipUsesTool),
+	}
+	check := func(name string, got, want map[string]MemberPosition) {
+		t.Helper()
+		for key, w := range want {
+			pos := got[key]
+			if pos.Role != w.Role || !slices.Equal(pos.ReachedBy, w.ReachedBy) {
+				t.Errorf("%s: %s = %v reached by %v, want %v reached by %v", name, key, pos.Role, pos.ReachedBy, w.Role, w.ReachedBy)
+			}
+		}
+	}
+	check("with a root", DeriveMemberRoles([]string{keyA, keyB, keyLib, keyTool}, edges, nil), map[string]MemberPosition{
+		keyA:    {Role: MemberRole_MEMBER_ROLE_ROOT},
+		keyB:    {Role: MemberRole_MEMBER_ROLE_UNRELATED},
+		keyLib:  {Role: MemberRole_MEMBER_ROLE_DEPENDENCY, ReachedBy: []string{RelationshipDependsOn}},
+		keyTool: {Role: MemberRole_MEMBER_ROLE_SUPPORTING, ReachedBy: []string{RelationshipUsesTool}},
+	})
+	check("with no root", DeriveMemberRoles([]string{keyA, keyB, keyLib, keyTool}, edges[1:], nil), map[string]MemberPosition{
+		keyA:    {Role: MemberRole_MEMBER_ROLE_UNRELATED},
+		keyB:    {Role: MemberRole_MEMBER_ROLE_UNRELATED},
+		keyLib:  {Role: MemberRole_MEMBER_ROLE_DEPENDENCY, ReachedBy: []string{RelationshipDependsOn}},
+		keyTool: {Role: MemberRole_MEMBER_ROLE_SUPPORTING, ReachedBy: []string{RelationshipUsesTool}},
+	})
+	// A key that is not asked about is not answered: without the
+	// references among the keys, the members stand as they did.
+	if got := DeriveMemberRoles([]string{keyA, keyB}, edges, nil); len(got) != 2 || got[keyA].Role != MemberRole_MEMBER_ROLE_ROOT || got[keyB].Role != MemberRole_MEMBER_ROLE_UNRELATED {
+		t.Errorf("members alone = %v", got)
+	}
+}

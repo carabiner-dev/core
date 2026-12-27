@@ -73,6 +73,28 @@ var ProjectRelationshipTypes = []string{
 // dependencies; any other type reaches a supporting member.
 var DependencyRelationshipTypes = []string{RelationshipDependsOn, RelationshipHasOptionalDependency}
 
+// ProjectUsesRelationshipTypes are the types an edge may carry from the
+// project itself besides "describes": the project as a whole uses its
+// target, when no single member does. Such an edge ends at a repository of
+// another project, a reference (the service that stores the graph checks
+// that: core does not know who the members are).
+var ProjectUsesRelationshipTypes = []string{
+	RelationshipConfigures,
+	RelationshipDependsOn,
+	RelationshipHasDocumentation,
+	RelationshipHasExample,
+	RelationshipHasOptionalDependency,
+	RelationshipHasTest,
+	RelationshipPackagedBy,
+	RelationshipUsesTool,
+}
+
+// IsProjectUsesRelationshipType reports whether an edge of the type may
+// start at the project itself, besides "describes".
+func IsProjectUsesRelationshipType(typ string) bool {
+	return slices.Contains(ProjectUsesRelationshipTypes, typ)
+}
+
 // ErrInvalidRelationship marks an edge a project may not carry.
 var ErrInvalidRelationship = errors.New("invalid relationship")
 
@@ -100,9 +122,12 @@ func ValidateRelationshipType(typ string) error {
 }
 
 // ValidateProjectRelationship checks an edge of a project: a type the project
-// may carry, two valid and different ends, "describes" from the project to a
-// member and every other type between two members, and a comment when the
-// type is "other".
+// may carry, two valid and different ends, "describes" from the project
+// alone, from the project otherwise only the types by which it uses a
+// repository of another project (ProjectUsesRelationshipTypes), and a
+// comment when the type is "other". Who is a member and who a repository of
+// another project is not known here: the service that stores the graph
+// checks the ends against the placements.
 func ValidateProjectRelationship(from, to *ElementRef, typ, comment string) error {
 	if err := ValidateRelationshipType(typ); err != nil {
 		return err
@@ -122,8 +147,8 @@ func ValidateProjectRelationship(from, to *ElementRef, typ, comment string) erro
 	switch {
 	case typ == RelationshipDescribes && !from.IsProject():
 		return fmt.Errorf("%w: only the project describes a member, not %s", ErrInvalidRelationship, from.Key())
-	case typ != RelationshipDescribes && from.IsProject():
-		return fmt.Errorf("%w: the project only describes members; %q is between members", ErrInvalidRelationship, typ)
+	case typ != RelationshipDescribes && from.IsProject() && !IsProjectUsesRelationshipType(typ):
+		return fmt.Errorf("%w: from the project an edge describes a member or says it uses a repository of another project (%v); %q is between members", ErrInvalidRelationship, ProjectUsesRelationshipTypes, typ)
 	case typ == RelationshipOther && comment == "":
 		return fmt.Errorf("%w: an %q edge needs a comment saying what it is", ErrInvalidRelationship, RelationshipOther)
 	}

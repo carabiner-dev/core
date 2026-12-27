@@ -26,10 +26,13 @@ type MemberPosition struct {
 }
 
 // DeriveMemberRoles computes every member's role from a project's edges.
-// memberKeys are the keys (ElementRef.Key) of the placed members;
-// implicitRoots are members that are roots without an edge (the sole member
-// of a single-repository project). Edges whose member ends are not members
-// are ignored. The rules, in order of precedence:
+// memberKeys are the keys (ElementRef.Key) of the placed members, and of
+// the repositories of other projects the project refers to when their
+// position is wanted too (a reference is the end of edges and starts none
+// here, so it changes no member's position); implicitRoots are members that
+// are roots without an edge (the sole member of a single-repository
+// project). Edges whose member ends are not among the keys are ignored. The
+// rules, in order of precedence:
 //
 //   - root: the project describes it, or it is an implicit root;
 //   - dependency: some path from a root reaches it through dependency edges
@@ -46,6 +49,10 @@ type MemberPosition struct {
 // when none points at it. It is reached by the types of those edges, so
 // "reached by dependsOn" and the dependency role select what some member
 // depends on. No member of such a project is a root or a dependent.
+//
+// An edge from the project itself that is not "describes" says the project
+// as a whole uses its target: it counts as an edge from every root, and in
+// a project with no root as one more edge pointing at the target.
 //
 // The result has an entry for every member key.
 func DeriveMemberRoles(memberKeys []string, edges []Edge, implicitRoots []string) map[string]MemberPosition {
@@ -65,6 +72,9 @@ func DeriveMemberRoles(memberKeys []string, edges []Edge, implicitRoots []string
 			roots[key] = true
 		}
 	}
+	// What the project as a whole uses: edges from the project that are
+	// not "describes", laid from the roots once they are all known.
+	var used []memberLink
 	for _, e := range edges {
 		if !IsProjectRelationshipType(e.Type) || e.From.Validate() != nil || e.To.Validate() != nil {
 			continue
@@ -76,6 +86,8 @@ func DeriveMemberRoles(memberKeys []string, edges []Edge, implicitRoots []string
 		if e.From.IsProject() {
 			if e.Type == RelationshipDescribes {
 				roots[to] = true
+			} else {
+				used = append(used, memberLink{to, e.Type})
 			}
 			continue
 		}
@@ -85,6 +97,20 @@ func DeriveMemberRoles(memberKeys []string, edges []Edge, implicitRoots []string
 		}
 		forward[from] = append(forward[from], memberLink{to, e.Type})
 		backward[to] = append(backward[to], memberLink{from, e.Type})
+	}
+
+	for _, u := range used {
+		if len(roots) == 0 {
+			backward[u.to] = append(backward[u.to], memberLink{ElementKeyProject, u.typ})
+			continue
+		}
+		for root := range roots {
+			if root == u.to {
+				continue
+			}
+			forward[root] = append(forward[root], u)
+			backward[u.to] = append(backward[u.to], memberLink{root, u.typ})
+		}
 	}
 
 	positions := make(map[string]MemberPosition, len(members))
