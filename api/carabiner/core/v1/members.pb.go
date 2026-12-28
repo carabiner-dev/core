@@ -633,6 +633,72 @@ func (x *TargetSubject) GetQualifier() string {
 	return ""
 }
 
+// TrackedBranches is which branches of a repository the platform follows
+// (platform docs/branches): its default branch, by role and not by name,
+// and the ones named. An event on a branch that is not tracked is
+// discarded. The zero value is the default branch alone, which is what a
+// repository with no setting does. A project has one as the default of its
+// repositories; a repository has its own or inherits, and its own replaces
+// the project's.
+type TrackedBranches struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ignore_default_branch leaves out the repository's default branch,
+	// whichever the source designates. With no branch named, nothing is
+	// tracked.
+	IgnoreDefaultBranch bool `protobuf:"varint,1,opt,name=ignore_default_branch,json=ignoreDefaultBranch,proto3" json:"ignore_default_branch,omitempty"`
+	// branches are the branches tracked besides the default: names, or
+	// globs as path.Match reads them ("release-*", "release/*": a star
+	// does not cross a slash). A name is fixed: renaming the branch at the
+	// source does not rename it here.
+	Branches      []string `protobuf:"bytes,2,rep,name=branches,proto3" json:"branches,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrackedBranches) Reset() {
+	*x = TrackedBranches{}
+	mi := &file_carabiner_core_v1_members_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrackedBranches) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrackedBranches) ProtoMessage() {}
+
+func (x *TrackedBranches) ProtoReflect() protoreflect.Message {
+	mi := &file_carabiner_core_v1_members_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrackedBranches.ProtoReflect.Descriptor instead.
+func (*TrackedBranches) Descriptor() ([]byte, []int) {
+	return file_carabiner_core_v1_members_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *TrackedBranches) GetIgnoreDefaultBranch() bool {
+	if x != nil {
+		return x.IgnoreDefaultBranch
+	}
+	return false
+}
+
+func (x *TrackedBranches) GetBranches() []string {
+	if x != nil {
+		return x.Branches
+	}
+	return nil
+}
+
 var File_carabiner_core_v1_members_proto protoreflect.FileDescriptor
 
 const file_carabiner_core_v1_members_proto_rawDesc = "" +
@@ -663,7 +729,10 @@ const file_carabiner_core_v1_members_proto_rawDesc = "" +
 	"\x02at\"g\n" +
 	"\rTargetSubject\x128\n" +
 	"\x04type\x18\x01 \x01(\x0e2$.carabiner.core.v1.TargetSubjectTypeR\x04type\x12\x1c\n" +
-	"\tqualifier\x18\x02 \x01(\tR\tqualifier*\xad\x01\n" +
+	"\tqualifier\x18\x02 \x01(\tR\tqualifier\"a\n" +
+	"\x0fTrackedBranches\x122\n" +
+	"\x15ignore_default_branch\x18\x01 \x01(\bR\x13ignoreDefaultBranch\x12\x1a\n" +
+	"\bbranches\x18\x02 \x03(\tR\bbranches*\xad\x01\n" +
 	"\n" +
 	"MemberRole\x12\x1b\n" +
 	"\x17MEMBER_ROLE_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -699,21 +768,22 @@ func file_carabiner_core_v1_members_proto_rawDescGZIP() []byte {
 }
 
 var file_carabiner_core_v1_members_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_carabiner_core_v1_members_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_carabiner_core_v1_members_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_carabiner_core_v1_members_proto_goTypes = []any{
-	(MemberRole)(0),        // 0: carabiner.core.v1.MemberRole
-	(MemberKind)(0),        // 1: carabiner.core.v1.MemberKind
-	(TargetSubjectType)(0), // 2: carabiner.core.v1.TargetSubjectType
-	(*ElementRef)(nil),     // 3: carabiner.core.v1.ElementRef
-	(*MemberSelector)(nil), // 4: carabiner.core.v1.MemberSelector
-	(*TargetAnchor)(nil),   // 5: carabiner.core.v1.TargetAnchor
-	(*TargetSubject)(nil),  // 6: carabiner.core.v1.TargetSubject
-	(*LabelSelector)(nil),  // 7: carabiner.core.v1.LabelSelector
+	(MemberRole)(0),         // 0: carabiner.core.v1.MemberRole
+	(MemberKind)(0),         // 1: carabiner.core.v1.MemberKind
+	(TargetSubjectType)(0),  // 2: carabiner.core.v1.TargetSubjectType
+	(*ElementRef)(nil),      // 3: carabiner.core.v1.ElementRef
+	(*MemberSelector)(nil),  // 4: carabiner.core.v1.MemberSelector
+	(*TargetAnchor)(nil),    // 5: carabiner.core.v1.TargetAnchor
+	(*TargetSubject)(nil),   // 6: carabiner.core.v1.TargetSubject
+	(*TrackedBranches)(nil), // 7: carabiner.core.v1.TrackedBranches
+	(*LabelSelector)(nil),   // 8: carabiner.core.v1.LabelSelector
 }
 var file_carabiner_core_v1_members_proto_depIdxs = []int32{
 	0, // 0: carabiner.core.v1.MemberSelector.roles:type_name -> carabiner.core.v1.MemberRole
 	1, // 1: carabiner.core.v1.MemberSelector.kinds:type_name -> carabiner.core.v1.MemberKind
-	7, // 2: carabiner.core.v1.MemberSelector.labels:type_name -> carabiner.core.v1.LabelSelector
+	8, // 2: carabiner.core.v1.MemberSelector.labels:type_name -> carabiner.core.v1.LabelSelector
 	2, // 3: carabiner.core.v1.TargetSubject.type:type_name -> carabiner.core.v1.TargetSubjectType
 	4, // [4:4] is the sub-list for method output_type
 	4, // [4:4] is the sub-list for method input_type
@@ -746,7 +816,7 @@ func file_carabiner_core_v1_members_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_carabiner_core_v1_members_proto_rawDesc), len(file_carabiner_core_v1_members_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

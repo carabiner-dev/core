@@ -165,3 +165,23 @@ message TargetSubject {
 	// every artifact.
 	string qualifier = 2;
 }
+
+// TrackedBranches is which branches of a repository the platform follows
+// (platform docs/branches): its default branch, by role and not by name,
+// and the ones named. An event on a branch that is not tracked is
+// discarded. The zero value is the default branch alone, which is what a
+// repository with no setting does. A project has one as the default of its
+// repositories; a repository has its own or inherits, and its own replaces
+// the project's.
+message TrackedBranches {
+	// ignore_default_branch leaves out the repository's default branch,
+	// whichever the source designates. With no branch named, nothing is
+	// tracked.
+	bool ignore_default_branch = 1;
+
+	// branches are the branches tracked besides the default: names, or
+	// globs as path.Match reads them ("release-*", "release/*": a star
+	// does not cross a slash). A name is fixed: renaming the branch at the
+	// source does not rename it here.
+	repeated string branches = 2;
+}
