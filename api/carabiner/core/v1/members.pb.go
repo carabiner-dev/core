@@ -162,7 +162,7 @@ type TargetSubjectType int32
 
 const (
 	// Unspecified; invalid in a subject a target sets. An absent subject
-	// reads as commits of the default branch.
+	// reads as commits of every tracked branch.
 	TargetSubjectType_TARGET_SUBJECT_TYPE_UNSPECIFIED TargetSubjectType = 0
 	// Every revision pushed to a branch; the subject is the commit's
 	// digest, and revision.created makes a new one.
@@ -579,14 +579,21 @@ type TargetSubject struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// type is the kind of subject. Required when the subject is set.
 	Type TargetSubjectType `protobuf:"varint,1,opt,name=type,proto3,enum=carabiner.core.v1.TargetSubjectType" json:"type,omitempty"`
-	// qualifier narrows the type: for COMMIT a branch name, empty meaning
-	// the repository's default branch; for TAG a glob over tag names
+	// qualifier narrows the type: for COMMIT a glob over branch names
+	// ("release-*"; a plain name is itself), empty meaning every branch
+	// the repository is followed on (TrackedBranches: an event on any
+	// other never reaches a target); for TAG a glob over tag names
 	// ("v*"), empty meaning every tag; for RELEASE it must be empty; for
 	// ARTIFACT "released", the artifacts of a release alone, or empty,
 	// every artifact.
-	Qualifier     string `protobuf:"bytes,2,opt,name=qualifier,proto3" json:"qualifier,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Qualifier string `protobuf:"bytes,2,opt,name=qualifier,proto3" json:"qualifier,omitempty"`
+	// default_branch_only narrows a COMMIT subject to the repository's
+	// default branch, by role and not by name: whichever the source
+	// designates, in each repository the target reaches. Not with a
+	// qualifier, and not on another type.
+	DefaultBranchOnly bool `protobuf:"varint,3,opt,name=default_branch_only,json=defaultBranchOnly,proto3" json:"default_branch_only,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *TargetSubject) Reset() {
@@ -631,6 +638,13 @@ func (x *TargetSubject) GetQualifier() string {
 		return x.Qualifier
 	}
 	return ""
+}
+
+func (x *TargetSubject) GetDefaultBranchOnly() bool {
+	if x != nil {
+		return x.DefaultBranchOnly
+	}
+	return false
 }
 
 // TrackedBranches is which branches of a repository the platform follows
@@ -726,10 +740,11 @@ const file_carabiner_core_v1_members_proto_rawDesc = "" +
 	"codebaseId\x12!\n" +
 	"\vartifact_id\x18\x05 \x01(\tH\x00R\n" +
 	"artifactIdB\x04\n" +
-	"\x02at\"g\n" +
+	"\x02at\"\x97\x01\n" +
 	"\rTargetSubject\x128\n" +
 	"\x04type\x18\x01 \x01(\x0e2$.carabiner.core.v1.TargetSubjectTypeR\x04type\x12\x1c\n" +
-	"\tqualifier\x18\x02 \x01(\tR\tqualifier\"a\n" +
+	"\tqualifier\x18\x02 \x01(\tR\tqualifier\x12.\n" +
+	"\x13default_branch_only\x18\x03 \x01(\bR\x11defaultBranchOnly\"a\n" +
 	"\x0fTrackedBranches\x122\n" +
 	"\x15ignore_default_branch\x18\x01 \x01(\bR\x13ignoreDefaultBranch\x12\x1a\n" +
 	"\bbranches\x18\x02 \x03(\tR\bbranches*\xad\x01\n" +

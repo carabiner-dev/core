@@ -131,7 +131,7 @@ message TargetAnchor {
 // checked on.
 enum TargetSubjectType {
 	// Unspecified; invalid in a subject a target sets. An absent subject
-	// reads as commits of the default branch.
+	// reads as commits of every tracked branch.
 	TARGET_SUBJECT_TYPE_UNSPECIFIED = 0;
 	// Every revision pushed to a branch; the subject is the commit's
 	// digest, and revision.created makes a new one.
@@ -158,12 +158,20 @@ message TargetSubject {
 	// type is the kind of subject. Required when the subject is set.
 	TargetSubjectType type = 1;
 
-	// qualifier narrows the type: for COMMIT a branch name, empty meaning
-	// the repository's default branch; for TAG a glob over tag names
+	// qualifier narrows the type: for COMMIT a glob over branch names
+	// ("release-*"; a plain name is itself), empty meaning every branch
+	// the repository is followed on (TrackedBranches: an event on any
+	// other never reaches a target); for TAG a glob over tag names
 	// ("v*"), empty meaning every tag; for RELEASE it must be empty; for
 	// ARTIFACT "released", the artifacts of a release alone, or empty,
 	// every artifact.
 	string qualifier = 2;
+
+	// default_branch_only narrows a COMMIT subject to the repository's
+	// default branch, by role and not by name: whichever the source
+	// designates, in each repository the target reaches. Not with a
+	// qualifier, and not on another type.
+	bool default_branch_only = 3;
 }
 
 // TrackedBranches is which branches of a repository the platform follows

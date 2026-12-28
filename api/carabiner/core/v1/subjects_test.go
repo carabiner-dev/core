@@ -10,6 +10,7 @@ import (
 
 const (
 	defaultBranch = "main"
+	brRelease     = "release-1.2"
 	sampleTag     = "v1.2.3"
 )
 
@@ -31,9 +32,11 @@ func artifactSubject(qualifier string) *TargetSubject {
 
 func TestTargetSubjectValidate(t *testing.T) {
 	for _, ok := range []*TargetSubject{
-		nil, // absent: commits of the default branch
+		nil, // absent: commits of every tracked branch
 		commitSubject(""),
-		commitSubject("release-1.2"),
+		commitSubject(brRelease),
+		commitSubject("release-?"),
+		{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_COMMIT, DefaultBranchOnly: true},
 		tagSubject(""),
 		tagSubject("v*"),
 		tagSubject("v[0-9].*"),
@@ -47,6 +50,11 @@ func TestTargetSubjectValidate(t *testing.T) {
 	}
 	for _, bad := range []*TargetSubject{
 		{}, // set but no type
+		commitSubject("release-["),
+		{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_COMMIT, DefaultBranchOnly: true, Qualifier: brMain},
+		{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_TAG, DefaultBranchOnly: true},
+		{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_RELEASE, DefaultBranchOnly: true},
+		{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_ARTIFACT, DefaultBranchOnly: true},
 		tagSubject("v["),
 		{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_RELEASE, Qualifier: "v1"},
 		artifactSubject("v*"),
@@ -67,20 +75,69 @@ func TestTargetSubjectEffectiveType(t *testing.T) {
 	}
 }
 
-func TestTargetSubjectBranch(t *testing.T) {
+func TestTargetSubjectMatchesBranch(t *testing.T) {
+	onDefault := &TargetSubject{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_COMMIT, DefaultBranchOnly: true}
 	cases := []struct {
+		name    string
 		subject *TargetSubject
-		want    string
+		branch  string
+		want    bool
 	}{
-		{nil, defaultBranch},
-		{commitSubject(""), defaultBranch},
-		{commitSubject("release-1.2"), "release-1.2"},
-		{tagSubject("v*"), ""},
-		{releaseSubject(), ""},
+		// Nothing said: every branch, which the tracked set bounds.
+		{"absent, the default branch", nil, defaultBranch, true},
+		{"absent, another branch", nil, brRelease, true},
+		{"no qualifier, another branch", commitSubject(""), "feature/x", true},
+		{"no branch", commitSubject(""), "", false},
+		{"the default branch alone, on it", onDefault, defaultBranch, true},
+		{"the default branch alone, elsewhere", onDefault, brRelease, false},
+		{"a name, itself", commitSubject(brRelease), brRelease, true},
+		{"a name, another", commitSubject(brRelease), defaultBranch, false},
+		{"a pattern", commitSubject("release-?.?"), brRelease, true},
+		{"a glob does not cross a slash", commitSubject("feature*"), "feature/x", false},
+		{"a bad glob", commitSubject("["), "[", false},
+		{"a tag subject", tagSubject("v*"), defaultBranch, false},
+		{"a release subject", releaseSubject(), defaultBranch, false},
 	}
 	for _, c := range cases {
-		if got := c.subject.Branch(defaultBranch); got != c.want {
-			t.Errorf("Branch(%v) = %q, want %q", c.subject, got, c.want)
+		if got := c.subject.MatchesBranch(c.branch, defaultBranch); got != c.want {
+			t.Errorf("%s: MatchesBranch(%q) = %t, want %t", c.name, c.branch, got, c.want)
+		}
+	}
+	// The default branch alone matches nothing while it is not known.
+	if onDefault.MatchesBranch(defaultBranch, "") || onDefault.MatchesBranch("", "") {
+		t.Error("the default branch alone matched with no default branch known")
+	}
+}
+
+func TestTargetSubjectUntrackedBranch(t *testing.T) {
+	onDefault := &TargetSubject{Type: TargetSubjectType_TARGET_SUBJECT_TYPE_COMMIT, DefaultBranchOnly: true}
+	releases := &TrackedBranches{Branches: []string{"release-?.?"}}
+	ignoring := &TrackedBranches{IgnoreDefaultBranch: true, Branches: []string{brNext}}
+	cases := []struct {
+		name    string
+		subject *TargetSubject
+		tracked *TrackedBranches
+		def     string
+		want    string
+	}{
+		{"every branch", nil, ignoring, defaultBranch, ""},
+		{"the default branch, tracked", onDefault, releases, defaultBranch, ""},
+		{"the default branch, ignored", onDefault, ignoring, defaultBranch, defaultBranch},
+		{"the default branch, ignored and not known", onDefault, ignoring, "", ""},
+		{"a name that is tracked", commitSubject(brRelease), releases, defaultBranch, ""},
+		{"a name that is the default branch", commitSubject(defaultBranch), nil, defaultBranch, ""},
+		{"a name that is not tracked", commitSubject("feature"), releases, defaultBranch, "feature"},
+		{"a name, nothing said", commitSubject(brRelease), nil, defaultBranch, brRelease},
+		// A glob is not compared with the tracked patterns.
+		{"a pattern is not compared", commitSubject("feature-*"), releases, defaultBranch, ""},
+		// The set counts on a default branch that is not known.
+		{"a name, the default branch not known", commitSubject("feature"), releases, "", ""},
+		{"a name, the default branch ignored and not known", commitSubject("feature"), ignoring, "", "feature"},
+		{"a tag subject", tagSubject("v*"), ignoring, defaultBranch, ""},
+	}
+	for _, c := range cases {
+		if got := c.subject.UntrackedBranch(c.tracked, c.def); got != c.want {
+			t.Errorf("%s: UntrackedBranch = %q, want %q", c.name, got, c.want)
 		}
 	}
 }
