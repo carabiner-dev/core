@@ -88,7 +88,7 @@ func TestLookupEventKindAndSubjects(t *testing.T) {
 // platform identity is widgetsRepoID.
 const (
 	widgetsRepoURI = "repository://github.com/acme/widgets"
-	widgetsRepoID  = "1b2023ec-394f-4214-b516-df7724442e0d"
+	widgetsRepoID  = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 )
 
 func TestArtifactKinds(t *testing.T) {
