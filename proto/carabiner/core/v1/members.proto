@@ -36,7 +36,7 @@ message ElementRef {
 }
 
 // MemberRole is a member's place in the project's graph, derived from the
-// edges by the Go package's DeriveMemberRoles so every service agrees.
+// edges by the platform, in one place, so every service agrees.
 enum MemberRole {
 	// Unspecified; invalid in a selector.
 	MEMBER_ROLE_UNSPECIFIED = 0;

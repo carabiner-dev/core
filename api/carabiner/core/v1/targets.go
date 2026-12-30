@@ -6,8 +6,6 @@ package core
 import (
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 )
 
 // ErrInvalidTargetAnchor is returned by TargetAnchor.Validate.
@@ -62,41 +60,6 @@ func (a *TargetAnchor) Validate() error {
 	return nil
 }
 
-// Contains reports whether the member is under the anchor: every member is
-// under the project, a member under the folders on its path, a repository
-// and its codebases and artifacts under the repository, a codebase or an
-// artifact under itself. An absent anchor is an organization target's — it
-// has no project tree to anchor in — and contains every member, as the
-// outermost layer of the walk.
-func (a *TargetAnchor) Contains(m *Member) bool {
-	if a == nil {
-		return true
-	}
-	if a.Validate() != nil {
-		return false
-	}
-	switch at := a.GetAt().(type) {
-	case *TargetAnchor_Project:
-		return true
-	case *TargetAnchor_FolderPath:
-		return FolderPathHasPrefix(m.FolderPath, at.FolderPath)
-	case *TargetAnchor_RepositoryId:
-		switch m.Kind {
-		case MemberKind_MEMBER_KIND_REPOSITORY:
-			return m.ID == at.RepositoryId
-		case MemberKind_MEMBER_KIND_CODEBASE, MemberKind_MEMBER_KIND_ARTIFACT:
-			return m.RepositoryID == at.RepositoryId
-		case MemberKind_MEMBER_KIND_UNSPECIFIED:
-			return false
-		}
-	case *TargetAnchor_CodebaseId:
-		return m.Kind == MemberKind_MEMBER_KIND_CODEBASE && m.ID == at.CodebaseId
-	case *TargetAnchor_ArtifactId:
-		return m.Kind == MemberKind_MEMBER_KIND_ARTIFACT && m.ID == at.ArtifactId
-	}
-	return false
-}
-
 // Key renders the anchor: "project", "folder:<path>", "repository:<id>",
 // "codebase:<id>" or "artifact:<id>"; empty for an invalid one.
 func (a *TargetAnchor) Key() string {
@@ -115,116 +78,17 @@ func (a *TargetAnchor) Key() string {
 	return ""
 }
 
-// distance ranks how near an anchor that contains the member is to it:
-// the codebase or artifact itself, its repository, then the folders from
-// the deepest up, then the project, then the organization (an absent
-// anchor). Smaller is nearer.
-func (a *TargetAnchor) distance(m *Member) int {
-	const (
-		self         = 0
-		repository   = 1
-		folders      = 2
-		project      = 1 << 30
-		organization = project + 1
-	)
-	if a == nil {
-		return organization
-	}
-	switch at := a.GetAt().(type) {
-	case *TargetAnchor_CodebaseId, *TargetAnchor_ArtifactId:
-		return self
-	case *TargetAnchor_RepositoryId:
-		if m.Kind == MemberKind_MEMBER_KIND_REPOSITORY {
-			return self
-		}
-		return repository
-	case *TargetAnchor_FolderPath:
-		return folders + folderDepth(m.FolderPath) - folderDepth(at.FolderPath)
-	default:
-		return project
-	}
-}
-
-// folderDepth is the number of segments in a folder path: 0 for "/".
-func folderDepth(path string) int {
-	if path == "/" || path == "" {
-		return 0
-	}
-	return strings.Count(path, "/")
-}
-
-// Target is a compliance target as the resolver needs it: where it is
-// set, what it narrows to under there, what requirement it stands for and
-// the inherited keys it stands in for. nomos's ComplianceTarget satisfies
-// it.
+// Target is what a compliance target shows of itself to whoever resolves
+// which targets apply: where it is set, what it narrows to under there,
+// what requirement it stands for and the inherited keys it stands in for.
+// Resolving is not done here. The shape stays so that the services'
+// target types, which assert it, keep compiling.
 type Target interface {
 	GetAnchor() *TargetAnchor
 	GetMembers() *MemberSelector
 	// ClosureKey identifies what a nearer target replaces: the framework
 	// id of a framework target, PolicyClosureKey of the material for a
-	// policy target. Overlap between the kinds never closes: a policy
-	// whose controls touch a framework contributes to its grid and leaves
-	// the framework target standing.
+	// policy target.
 	ClosureKey() string
 	GetReplaces() []string
-}
-
-// TargetReaches reports whether a target applies to a member before
-// inheritance is considered: its anchor contains the member and its
-// selector, when set, matches it.
-func TargetReaches(t Target, m *Member) bool {
-	if !t.GetAnchor().Contains(m) {
-		return false
-	}
-	return t.GetMembers() == nil || t.GetMembers().Matches(m)
-}
-
-// EffectiveTargets resolves the targets that apply to a member, nearest
-// anchor first. Walking the member's anchors from the nearest out —
-// ending at the organization's anchorless targets, the outermost layer —
-// the targets reaching it at an anchor apply unless their closure key is
-// closed; after the anchor, their keys close, and so do the ones they
-// list in replaces (ReplacesAll closes everything and ends the walk).
-// Every target at one anchor applies, whatever its siblings close.
-func EffectiveTargets[T Target](m *Member, targets []T) []T {
-	byDistance := map[int][]T{}
-	for _, t := range targets {
-		if TargetReaches(t, m) {
-			d := t.GetAnchor().distance(m)
-			byDistance[d] = append(byDistance[d], t)
-		}
-	}
-	distances := make([]int, 0, len(byDistance))
-	for d := range byDistance {
-		distances = append(distances, d)
-	}
-	slices.Sort(distances)
-
-	closed := map[string]bool{}
-	var out []T
-	for _, d := range distances {
-		var closing []string
-		all := false
-		for _, t := range byDistance[d] {
-			if closed[t.ClosureKey()] {
-				continue
-			}
-			out = append(out, t)
-			closing = append(closing, t.ClosureKey())
-			for _, r := range t.GetReplaces() {
-				if r == ReplacesAll {
-					all = true
-				} else {
-					closing = append(closing, r)
-				}
-			}
-		}
-		for _, f := range closing {
-			closed[f] = true
-		}
-		if all {
-			break
-		}
-	}
-	return out
 }

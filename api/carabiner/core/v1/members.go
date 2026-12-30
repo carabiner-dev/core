@@ -6,15 +6,13 @@ package core
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 )
 
-// A project's members and the selectors over them (see members.proto). The
-// functions here are the one implementation of naming an element and of
-// selector matching, shared by every service: keystone derives a Member per
-// placement from the edges, and whoever holds a MemberSelector evaluates it
-// with Matches.
+// A project's members and the selectors over them (see members.proto):
+// how an element is named and what makes a selector well formed. Deriving
+// a member's role and evaluating a selector are the platform's, not this
+// package's.
 
 // MaxMemberSelectorValues is how many roles, relationship types or kinds one
 // selector may list.
@@ -103,31 +101,6 @@ func (r *ElementRef) Same(o *ElementRef) bool {
 	return key != "" && key == o.Key()
 }
 
-// Member is what a selector is evaluated against: one member of a project
-// as the service that holds the graph derives it. It is passed by pointer
-// and never changed by this package.
-type Member struct {
-	// ID is the repository's or the codebase's id.
-	ID string
-	// Kind is what the member is.
-	Kind MemberKind
-	// RepositoryID is, for a codebase, the repository it lives in; empty
-	// for a repository.
-	RepositoryID string
-	// Role is the member's place in the graph.
-	Role MemberRole
-	// ReachedBy are the relationship types by which a root reaches the
-	// member, directly or through other members: empty for a root and for
-	// an unrelated member. In a project with no root, the types of the
-	// edges other members point at it with.
-	ReachedBy []string
-	// FolderPath is the path of the folder the member is placed in, "/" for
-	// the root folder.
-	FolderPath string
-	// Labels are the member's effective labels.
-	Labels map[string]string
-}
-
 // IsEmpty reports whether the selector has no field set. An empty selector
 // is invalid and matches nothing.
 func (s *MemberSelector) IsEmpty() bool {
@@ -173,31 +146,6 @@ func (s *MemberSelector) Validate() error {
 		}
 	}
 	return nil
-}
-
-// Matches reports whether a member satisfies the selector: every set field
-// admits it. A nil or empty selector matches nothing, and so does one that
-// does not validate, so a selector never selects more than it says.
-func (s *MemberSelector) Matches(m *Member) bool {
-	if s.IsEmpty() || s.Validate() != nil {
-		return false
-	}
-	if roles := s.GetRoles(); len(roles) > 0 && !slices.Contains(roles, m.Role) {
-		return false
-	}
-	if types := s.GetRelationshipTypes(); len(types) > 0 && !slices.ContainsFunc(m.ReachedBy, func(t string) bool { return slices.Contains(types, t) }) {
-		return false
-	}
-	if prefix := s.GetFolderPathPrefix(); prefix != "" && !FolderPathHasPrefix(m.FolderPath, prefix) {
-		return false
-	}
-	if kinds := s.GetKinds(); len(kinds) > 0 && !slices.Contains(kinds, m.Kind) {
-		return false
-	}
-	if s.GetLabels() != nil && !s.GetLabels().Matches(m.Labels) {
-		return false
-	}
-	return true
 }
 
 // ValidateFolderPath checks a folder path as keystone renders one: "/" for

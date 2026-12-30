@@ -5,7 +5,6 @@ package core
 
 import (
 	"errors"
-	"slices"
 	"testing"
 )
 
@@ -17,10 +16,6 @@ const (
 	slugWidgets    = "acme/widgets"
 	sysGitHub      = "github"
 )
-
-func sortStrings(s []string) { slices.Sort(s) }
-
-func equalStrings(a, b []string) bool { return slices.Equal(a, b) }
 
 func TestCanonicalCodebasePath(t *testing.T) {
 	cases := map[string]string{

@@ -155,8 +155,8 @@ ok := selector.Matches(effective)           // nil and empty match nothing
 A project's members are the repositories and codebases placed in its
 folders, related by typed edges. The vocabulary is in
 [`members.proto`](../proto/carabiner/core/v1/members.proto); keystone stores
-the placements and the edges and derives each member's role, and every
-service evaluates a selector with the Go helpers below, so they agree. The
+the placements and the edges, and the platform derives each member's role
+and evaluates selectors in one place, so every service agrees. The
 design is the blueprint repo's `docs/projects/README.md`.
 
 ### Relationship types
@@ -182,7 +182,7 @@ exactly one, `Key` renders it (`project`, `repository:<id>`,
 
 ### Roles and MemberSelector
 
-A member's role is derived from the edges (`DeriveMemberRoles`, given the
+A member's role is derived from the edges (by the platform, given the
 members, the edges and any implicit root): **root** (described by the
 project, or the sole member of a single-repository project), **dependency**
 (a root reaches it through dependency edges alone, transitively),
@@ -195,10 +195,9 @@ of these: by a root, or in a project with no root by any other member, which
 there also makes it a dependency or a supporting member), `folder_path_prefix` (`/build` reaches `/build` and below, `/`
 everything), `kinds` (repository, codebase) and `labels` (a `LabelSelector`
 over effective labels). One with no field set is invalid and matches
-nothing. `Validate` and `Matches(*Member)` are the Go helpers; `Member` is what
-a service hands the evaluator per placement (its id and kind, for a codebase
-its repository id, its role, how it is reached, its folder path and its
-effective labels).
+nothing. `Validate` is the Go helper here; a selector is evaluated by the
+platform against a member's id and kind, for a codebase its repository id,
+its role, how it is reached, its folder path and its effective labels.
 
 ### Compliance targets
 
@@ -206,18 +205,17 @@ A `TargetAnchor` is where a compliance target is set: the `project`, a
 `folder_path` (it and everything below), a `repository_id` (it and its
 codebases and artifacts), a `codebase_id` or an `artifact_id` (one artifact
 the repository published, `MemberKind` `ARTIFACT` when resolved: already
-out, so the target asks about it as it is). `Validate`, `Contains(*Member)`
-and `Key` are its helpers. A target (the `Target` interface: anchor, optional
-`MemberSelector`, framework id, `replaces`) reaches a member when its anchor
-contains it and its selector, if set, matches it (`TargetReaches`).
-`EffectiveTargets(member, targets)` resolves inheritance: walking the
+out, so the target asks about it as it is). `Validate` and `Key` are its
+helpers. A target (anchor, optional `MemberSelector`, framework id,
+`replaces`) reaches a member when its anchor contains it and its selector,
+if set, matches it. Inheritance is resolved by walking the
 member's anchors from the nearest out (codebase or artifact, repository,
 folders from the deepest up, project), the targets reaching it at an anchor apply unless
 their framework is closed; after the anchor their frameworks close, and so
 do the ones they list in `replaces` (`ReplacesAll`, `"*"`, closes everything
 and ends the walk). Every target at one anchor applies. Targets themselves
-are nomos's; this package only resolves them, so keystone, nomos, the api
-and the evaluator agree.
+are nomos's, and resolving them is the platform's: this package holds the
+shapes and what makes one well formed.
 
 ### Codebases
 

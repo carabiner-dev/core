@@ -99,54 +99,6 @@ func TestValidateFolderPath(t *testing.T) {
 	}
 }
 
-// The members of a project with a main repository, a library it depends on,
-// a CLI that depends on it, a docs codebase it has, and a stray repository.
-func projectMembers() map[string]Member {
-	return map[string]Member{
-		memberMain:  {Kind: MemberKind_MEMBER_KIND_REPOSITORY, Role: MemberRole_MEMBER_ROLE_ROOT, FolderPath: "/", Labels: map[string]string{keyTier: valProd}},
-		memberLib:   {Kind: MemberKind_MEMBER_KIND_REPOSITORY, Role: MemberRole_MEMBER_ROLE_DEPENDENCY, ReachedBy: []string{RelationshipDependsOn}, FolderPath: pathLibs, Labels: map[string]string{keyTier: valProd}},
-		memberCLI:   {Kind: MemberKind_MEMBER_KIND_REPOSITORY, Role: MemberRole_MEMBER_ROLE_ROOT, FolderPath: "/", Labels: map[string]string{keyTier: valDev}},
-		memberDocs:  {Kind: MemberKind_MEMBER_KIND_CODEBASE, Role: MemberRole_MEMBER_ROLE_SUPPORTING, ReachedBy: []string{RelationshipHasDocumentation}, FolderPath: "/", Labels: map[string]string{CodebaseLanguageLabelKey: "markdown"}},
-		memberStray: {Kind: MemberKind_MEMBER_KIND_REPOSITORY, Role: MemberRole_MEMBER_ROLE_UNRELATED, FolderPath: pathLibs + "/old", Labels: map[string]string{}},
-	}
-}
-
-func TestMemberSelectorMatches(t *testing.T) {
-	members := projectMembers()
-	cases := []struct {
-		name     string
-		selector *MemberSelector
-		want     []string
-	}{
-		{"roots", &MemberSelector{Roles: []MemberRole{MemberRole_MEMBER_ROLE_ROOT}}, []string{memberCLI, memberMain}},
-		{"dependencies and supporting", &MemberSelector{Roles: []MemberRole{MemberRole_MEMBER_ROLE_DEPENDENCY, MemberRole_MEMBER_ROLE_SUPPORTING}}, []string{memberDocs, memberLib}},
-		{"every role", &MemberSelector{Roles: []MemberRole{MemberRole_MEMBER_ROLE_ROOT, MemberRole_MEMBER_ROLE_DEPENDENCY, MemberRole_MEMBER_ROLE_SUPPORTING, MemberRole_MEMBER_ROLE_UNRELATED}}, []string{memberCLI, memberDocs, memberLib, memberMain, memberStray}},
-		{"reached by a dependency edge", &MemberSelector{RelationshipTypes: []string{RelationshipDependsOn, RelationshipHasOptionalDependency}}, []string{memberLib}},
-		{"under /libs", &MemberSelector{FolderPathPrefix: pathLibs}, []string{memberLib, memberStray}},
-		{"everything under /", &MemberSelector{FolderPathPrefix: "/"}, []string{memberCLI, memberDocs, memberLib, memberMain, memberStray}},
-		{"codebases", &MemberSelector{Kinds: []MemberKind{MemberKind_MEMBER_KIND_CODEBASE}}, []string{memberDocs}},
-		{"by label", &MemberSelector{Labels: &LabelSelector{MatchLabels: map[string]string{keyTier: valProd}}}, []string{memberLib, memberMain}},
-		{"by the language label", &MemberSelector{Labels: &LabelSelector{MatchLabels: map[string]string{CodebaseLanguageLabelKey: "markdown"}}}, []string{memberDocs}},
-		{"fields combine", &MemberSelector{Roles: []MemberRole{MemberRole_MEMBER_ROLE_ROOT}, Labels: &LabelSelector{MatchLabels: map[string]string{keyTier: valProd}}}, []string{memberMain}},
-		{"roots in /libs: none", &MemberSelector{Roles: []MemberRole{MemberRole_MEMBER_ROLE_ROOT}, FolderPathPrefix: pathLibs}, nil},
-		{"nil selects nothing", nil, nil},
-		{"empty selects nothing", &MemberSelector{}, nil},
-		{"invalid selects nothing", &MemberSelector{RelationshipTypes: []string{notAProjectType}}, nil},
-	}
-	for _, c := range cases {
-		var got []string
-		for name, m := range members {
-			if c.selector.Matches(&m) {
-				got = append(got, name)
-			}
-		}
-		sortStrings(got)
-		if !equalStrings(got, c.want) {
-			t.Errorf("%s: matched %v, want %v", c.name, got, c.want)
-		}
-	}
-}
-
 func TestMemberSelectorValidate(t *testing.T) {
 	valid := []*MemberSelector{
 		{Roles: []MemberRole{MemberRole_MEMBER_ROLE_ROOT}},

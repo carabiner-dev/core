@@ -25,7 +25,7 @@ const (
 )
 
 // MemberRole is a member's place in the project's graph, derived from the
-// edges by the Go package's DeriveMemberRoles so every service agrees.
+// edges by the platform, in one place, so every service agrees.
 type MemberRole int32
 
 const (

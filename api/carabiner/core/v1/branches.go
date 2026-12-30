@@ -11,9 +11,8 @@ import (
 )
 
 // Tracked branches (blueprint docs/branches): which branches of a repository
-// the platform follows. The functions here are the one place that says
-// whether a set tracks a branch and which branch of an event decides, so
-// every service agrees.
+// the platform follows. Here is what makes a set well formed; whether a
+// set tracks a branch is the platform's to say.
 
 // MaxTrackedBranches is how many branches a set may name.
 const MaxTrackedBranches = 32
@@ -44,75 +43,4 @@ func (t *TrackedBranches) Validate() error {
 		seen[pattern] = true
 	}
 	return nil
-}
-
-// Tracks reports whether the set tracks a branch of a repository whose
-// default branch is defaultBranch. The default branch is tracked by role:
-// whichever it is now, unless the set ignores it, and not at all when it
-// is not known. A nil set tracks the default branch alone. No branch is
-// never tracked.
-func (t *TrackedBranches) Tracks(branch, defaultBranch string) bool {
-	if branch == "" {
-		return false
-	}
-	if !t.GetIgnoreDefaultBranch() && branch == defaultBranch {
-		return true
-	}
-	for _, pattern := range t.GetBranches() {
-		if matched, err := path.Match(pattern, branch); err == nil && matched {
-			return true
-		}
-	}
-	return false
-}
-
-// TracksNothing reports whether the set follows no branch at all: it
-// ignores the default one and names none.
-func (t *TrackedBranches) TracksNothing() bool {
-	return t.GetIgnoreDefaultBranch() && len(t.GetBranches()) == 0
-}
-
-// EffectiveTrackedBranches is the set in effect on a repository: its own
-// when it has one, which replaces its project's, else its project's, else
-// the default branch alone. Never nil.
-func EffectiveTrackedBranches(repository, project *TrackedBranches) *TrackedBranches {
-	switch {
-	case repository != nil:
-		return repository
-	case project != nil:
-		return project
-	default:
-		return &TrackedBranches{}
-	}
-}
-
-// DecidingBranch is the branch of an event that says whether the event is
-// followed: for a change (a pull request) the branch it targets, since its
-// own is never tracked; otherwise the branch the event happened on. named
-// is false for an event that names neither (a tag, a release, an artifact,
-// an annotation whose source does not know the branch): no branch decides
-// for it.
-func (e *Event) DecidingBranch() (branch string, named bool) {
-	var on string
-	for _, rel := range e.GetRelated() {
-		name := rel.GetDescriptor_().GetName()
-		if name == "" {
-			continue
-		}
-		role := rel.GetRole()
-		if role == SubjectRole_SUBJECT_ROLE_TARGET_BRANCH {
-			return name, true
-		}
-		if role == SubjectRole_SUBJECT_ROLE_ON_BRANCH && on == "" {
-			on = name
-		}
-	}
-	return on, on != ""
-}
-
-// TracksEvent reports whether an event of a repository is followed under
-// the set: the branch that decides for it is tracked, or no branch decides.
-func (t *TrackedBranches) TracksEvent(event *Event, defaultBranch string) bool {
-	branch, named := event.DecidingBranch()
-	return !named || t.Tracks(branch, defaultBranch)
 }
