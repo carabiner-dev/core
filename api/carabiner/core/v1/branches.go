@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// Tracked branches (platform docs/branches): which branches of a repository
+// Tracked branches (blueprint docs/branches): which branches of a repository
 // the platform follows. The functions here are the one place that says
 // whether a set tracks a branch and which branch of an event decides, so
 // every service agrees.

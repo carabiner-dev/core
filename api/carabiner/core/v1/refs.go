@@ -19,7 +19,7 @@ const DigestGitCommit = "gitCommit"
 // branch was up to date, so evidence about content (tests, SBOMs, scans) is
 // anchored on the tree and holds for every commit that carries it, while
 // evidence about the commit object (a signature) stays on gitCommit
-// (platform docs/releases). A tree never identifies a revision: ObjectRef
+// (blueprint docs/releases). A tree never identifies a revision: ObjectRef
 // does not resolve one from it.
 const DigestGitTree = "gitTree"
 

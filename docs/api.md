@@ -157,7 +157,7 @@ folders, related by typed edges. The vocabulary is in
 [`members.proto`](../proto/carabiner/core/v1/members.proto); keystone stores
 the placements and the edges and derives each member's role, and every
 service evaluates a selector with the Go helpers below, so they agree. The
-design is the platform repo's `docs/projects/README.md`.
+design is the blueprint repo's `docs/projects/README.md`.
 
 ### Relationship types
 
@@ -346,7 +346,7 @@ its artifacts or its fields change it is told again as `release.updated`
 (2026-12-15), whole: the release as it now is, with every artifact it
 then has and a later `modified_at`. An artifact need not belong to a
 release at all. The platform's model of artifacts is `docs/artifacts` in
-the platform repo.
+the blueprint repo.
 
 An **attestation** (`Attestation` in the proto, a carabiner extension,
 2026-12-10) is evidence the platform received for a repository:

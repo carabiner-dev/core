@@ -1924,7 +1924,7 @@ func (x *Tag) GetMessage() string {
 // produced it) and published (it is available somewhere); the repository, the
 // run, the revision it was built from and the tag that released it are carried
 // as related subjects. The platform tracks it under its repository, deduped by
-// its digest (docs/artifacts in the platform repo).
+// its digest (docs/artifacts in the blueprint repo).
 type Artifact struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// name is what the artifact is called where it was published: an asset
@@ -2641,7 +2641,7 @@ type ResourceDescriptor struct {
 	// object: the keystone UUID of a repository, for instance. Consumers
 	// route, authorize and match by it; name and uri are what humans read
 	// and may change under them. Required on a related subject of type
-	// repository (see docs/identifiers in the platform repo).
+	// repository (see docs/identifiers in the blueprint repo).
 	Id            string `protobuf:"bytes,8,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// A policy is named by its address (platform docs/policies, "A policy by
+// A policy is named by its address (blueprint docs/policies, "A policy by
 // its address"): a URI that says where the policy is, in the store or in a
 // repository, and which revision of it. An address is a policy and a pin:
 //

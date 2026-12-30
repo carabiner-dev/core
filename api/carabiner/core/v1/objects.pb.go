@@ -145,7 +145,7 @@ func (PipelineState) EnumDescriptor() ([]byte, []int) {
 // A system is registered to an organization, and its identity is
 // <organization handle>/<name> (carabiner/github): both segments are
 // immutable, so the key is the human form too and needs no translation
-// (platform/docs/identifiers, 2026-10-25).
+// (blueprint/docs/identifiers, 2026-10-25).
 type System struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ID            string                 `protobuf:"bytes,1,opt,name=ID,proto3" json:"ID,omitempty"`

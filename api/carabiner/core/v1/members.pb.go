@@ -176,7 +176,7 @@ const (
 	TargetSubjectType_TARGET_SUBJECT_TYPE_RELEASE TargetSubjectType = 3
 	// An artifact a repository produces, in a release or not; the subject
 	// is the artifact, by any of its content digests, and artifact.packaged
-	// and artifact.published make a new one (platform docs/evaluation,
+	// and artifact.published make a new one (blueprint docs/evaluation,
 	// "Artifacts as a subject").
 	TargetSubjectType_TARGET_SUBJECT_TYPE_ARTIFACT TargetSubjectType = 4
 )
@@ -648,7 +648,7 @@ func (x *TargetSubject) GetDefaultBranchOnly() bool {
 }
 
 // TrackedBranches is which branches of a repository the platform follows
-// (platform docs/branches): its default branch, by role and not by name,
+// (blueprint docs/branches): its default branch, by role and not by name,
 // and the ones named. An event on a branch that is not tracked is
 // discarded. The zero value is the default branch alone, which is what a
 // repository with no setting does. A project has one as the default of its

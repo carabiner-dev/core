@@ -40,7 +40,7 @@ enum PipelineState {
 // A system is registered to an organization, and its identity is
 // <organization handle>/<name> (carabiner/github): both segments are
 // immutable, so the key is the human form too and needs no translation
-// (platform/docs/identifiers, 2026-10-25).
+// (blueprint/docs/identifiers, 2026-10-25).
 message System {
 	string ID = 1 [
 		(buf.validate.field).string = {pattern: "^[-_a-zA-Z0-9]+/[-_a-zA-Z0-9]+$"}
