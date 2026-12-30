@@ -49,19 +49,19 @@ type Project struct {
 
 // Repository is the repository a manifest is being resolved for.
 type Repository struct {
-	ID      string            `binding:"id"`
-	Name    string            `binding:"name"`
-	Account string            `binding:"account"`
-	System  string            `binding:"system"`
-	Host    string            `binding:"host"`
-	URL     string            `binding:"url"`
-	Labels  map[string]string `binding:"labels"`
+	ID        string            `binding:"id"`
+	Name      string            `binding:"name"`
+	Namespace string            `binding:"namespace"`
+	System    string            `binding:"system"`
+	Host      string            `binding:"host"`
+	URL       string            `binding:"url"`
+	Labels    map[string]string `binding:"labels"`
 }
 
 // Revision is a commit of the repository.
 type Revision struct {
-	Commit string `binding:"commit"`
-	Short  string `binding:"short"`
+	SHA   string `binding:"sha"`
+	Short string `binding:"short"`
 }
 
 // Branch is a branch of the repository.
@@ -76,8 +76,8 @@ type Tag struct {
 
 // Release is a release of the repository.
 type Release struct {
-	Name string `binding:"name"`
-	Tag  string `binding:"tag"`
+	Name    string `binding:"name"`
+	TagName string `binding:"tag_name"`
 }
 
 // Artifact is an artifact the repository published.
@@ -155,15 +155,15 @@ var catalog = []Object{
 	}},
 	{ObjectRepository, "The repository the manifest is being resolved for.", []Field{
 		str("id", ControlPlatform, "The platform's identity of the repository, which survives a rename."),
-		str("name", ControlSource, "Its name at the source, without the account: widgets."),
-		str("account", ControlSource, "The account it lives under at the source: a GitHub organization or user."),
+		str("name", ControlSource, "Its name at the source, without the namespace: widgets."),
+		str("namespace", ControlSource, "The namespace it lives under: the account at the source, a GitHub organization or user."),
 		str("system", ControlPlatform, "The source system as the organization registered it: github."),
 		str("host", ControlSource, "The host of the source: github.com."),
 		str("url", ControlSource, "Its web address."),
 		{Name: "labels", Type: TypeStringMap, Control: ControlEditors, Description: "Its labels on the platform, its own and the ones it inherits, by key."},
 	}},
 	{ObjectRevision, "The commit the manifest is being resolved at.", []Field{
-		str("commit", ControlSource, "The whole hash."),
+		str("sha", ControlSource, "The commit's whole hash."),
 		str("short", ControlSource, "Its first seven characters."),
 	}},
 	{ObjectBranch, "The branch the manifest is being resolved on.", []Field{
@@ -174,7 +174,7 @@ var catalog = []Object{
 	}},
 	{ObjectRelease, "The release the manifest is being resolved for.", []Field{
 		str("name", ControlSource, "Its name."),
-		str("tag", ControlSource, "The name of the tag it was cut from."),
+		str("tag_name", ControlSource, "The name of the tag it was cut from."),
 	}},
 	{ObjectArtifact, "The artifact the manifest is being resolved for.", []Field{
 		str("name", ControlSource, "Its name, as it was published."),

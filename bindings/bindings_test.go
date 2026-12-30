@@ -74,7 +74,7 @@ func TestAScopeGivesItsObjectsAndNoOther(t *testing.T) {
 	vars, err := scope.Variables(&Values{
 		Organization: &Organization{Handle: "acme"}, // given, not in the scope
 		Project:      &Project{Handle: "widgets"},
-		Repository:   &Repository{Name: "panoptes", Account: "carabiner-dev", Labels: map[string]string{"builder": "cloudbuild"}},
+		Repository:   &Repository{Name: "panoptes", Namespace: "carabiner-dev", Labels: map[string]string{"builder": "cloudbuild"}},
 		Artifact:     &Artifact{Kind: "container-image", Digest: "sha256:abc"},
 	})
 	if err != nil {
@@ -87,7 +87,7 @@ func TestAScopeGivesItsObjectsAndNoOther(t *testing.T) {
 	if !ok {
 		t.Fatalf("repository = %T", vars[ObjectRepository])
 	}
-	if repository["name"] != "panoptes" || repository["account"] != "carabiner-dev" || repository["url"] != "" {
+	if repository["name"] != "panoptes" || repository["namespace"] != "carabiner-dev" || repository["url"] != "" {
 		t.Errorf("repository = %v", repository)
 	}
 	if labels, ok := repository["labels"].(map[string]string); !ok || labels["builder"] != "cloudbuild" {
