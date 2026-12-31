@@ -19,11 +19,14 @@ import (
 //	repository:github/acme/app
 //
 // A label is what a runner says of itself. The other three are where a
-// runner runs, which is proven and not said: a runner started by a
-// repository's own pipeline joins as that repository, and is the
-// repository, the namespace the repository is under and the system the
-// namespace is of. A term of those kinds lists the ones it admits, and
+// runner runs, which is proven and not said: a runner that joined from a
+// place is that repository, the namespace the repository is under and
+// the system the namespace is of (a runner started by a repository's own
+// pipeline, for one). A term of those kinds lists the ones it admits, and
 // holds for a runner that is one of them. Every term must hold.
+//
+// Any runner of the platform is selected this way, whatever it runs. What
+// uses a selector says which kinds it takes (ParseRunnerSelector).
 
 // The kinds of term that select a runner by where it runs.
 const (
