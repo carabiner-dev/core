@@ -213,6 +213,14 @@ message TaskRun {
 	// task references the declared catalog Task this run is an execution of (a
 	// pointer, not the object).
 	Reference task = 15;
+
+	// runs_on is which runners may run the task, as selector terms
+	// ("repository:github/acme/app", "label:pool=release"): the terms a
+	// runner selector is read from. Empty when the task asks nothing of
+	// its runner, or when its source does not say. On a queued task run it
+	// is what whoever can start a runner there reads to know one is
+	// wanted.
+	repeated string runs_on = 16;
 }
 
 // StepRun is a single execution of a step within a task run. Steps have no

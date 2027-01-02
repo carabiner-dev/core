@@ -1321,7 +1321,14 @@ type TaskRun struct {
 	CompletedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
 	// task references the declared catalog Task this run is an execution of (a
 	// pointer, not the object).
-	Task          *Reference `protobuf:"bytes,15,opt,name=task,proto3" json:"task,omitempty"`
+	Task *Reference `protobuf:"bytes,15,opt,name=task,proto3" json:"task,omitempty"`
+	// runs_on is which runners may run the task, as selector terms
+	// ("repository:github/acme/app", "label:pool=release"): the terms a
+	// runner selector is read from. Empty when the task asks nothing of
+	// its runner, or when its source does not say. On a queued task run it
+	// is what whoever can start a runner there reads to know one is
+	// wanted.
+	RunsOn        []string `protobuf:"bytes,16,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1422,6 +1429,13 @@ func (x *TaskRun) GetCompletedAt() *timestamppb.Timestamp {
 func (x *TaskRun) GetTask() *Reference {
 	if x != nil {
 		return x.Task
+	}
+	return nil
+}
+
+func (x *TaskRun) GetRunsOn() []string {
+	if x != nil {
+		return x.RunsOn
 	}
 	return nil
 }
@@ -2796,7 +2810,7 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\bpipeline\x18\x13 \x01(\v2\x1c.carabiner.core.v1.ReferenceR\bpipeline\x12\x14\n" +
 	"\x05event\x18\x14 \x01(\tR\x05eventB\r\n" +
 	"\v_run_numberB\x0e\n" +
-	"\f_run_attempt\"\xca\x03\n" +
+	"\f_run_attempt\"\xe3\x03\n" +
 	"\aTaskRun\x12\x1b\n" +
 	"\ttask_name\x18\x01 \x01(\tR\btaskName\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x124\n" +
@@ -2810,7 +2824,8 @@ const file_carabiner_core_v1_events_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12=\n" +
 	"\fcompleted_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x120\n" +
-	"\x04task\x18\x0f \x01(\v2\x1c.carabiner.core.v1.ReferenceR\x04task\"\xae\x03\n" +
+	"\x04task\x18\x0f \x01(\v2\x1c.carabiner.core.v1.ReferenceR\x04task\x12\x17\n" +
+	"\aruns_on\x18\x10 \x03(\tR\x06runsOn\"\xae\x03\n" +
 	"\aStepRun\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x124\n" +
 	"\aoutcome\x18\x02 \x01(\x0e2\x1a.carabiner.core.v1.OutcomeR\aoutcome\x12\x16\n" +

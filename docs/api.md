@@ -312,6 +312,7 @@ renamed or moved is, to its evidence, another repository. Go helpers:
 | tag | created | inRepository → repository, tagged → revision | the tag, inRepository → repository, tagged → revision |
 | release | created, updated | inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact | the release, inRepository → repository, releasedAs → tag, tagged → revision, publishedArtifact → artifact |
 | pipelineRun | queued, started, finished | inRepository → repository, head → revision | the run, inRepository → repository, head → revision |
+| taskRun | queued, started, finished | inRepository → repository, head → revision | the run, inRepository → repository, head → revision |
 | change | created, updated, reviewed, merged, abandoned | inRepository → repository, head → revision, base → revision, sourceBranch → branch, targetBranch → branch, merge → revision | the change, inRepository → repository, head → revision, sourceBranch → branch, targetBranch → branch, merge → revision |
 | artifact | packaged, published | inRepository → repository, builtFrom → revision, producedBy → pipelineRun, releasedAs → tag, inRelease → release | the artifact, inRepository → repository, builtFrom → revision, releasedAs → tag |
 | attestation | received | inRepository → repository, about → resourceDescriptor | the attestation, inRepository → repository, about → resourceDescriptor |
@@ -323,6 +324,17 @@ platform learns that a commit has evidence it did not have when it was
 pushed, which is the usual order: a workflow attests a commit after the push
 that started it. One event per commit annotated. A note is on no branch, so
 the event names one only when its source knows.
+
+A **task run** (the CDEvents subject; `TaskRun` in the proto) is one unit
+of work run by a runner. It is in the catalog since 2027-01-01, with a
+*queued* predicate CDEvents gives only to a pipeline run: a task run is
+queued when it exists and waits for a runner. It need not be part of a
+pipeline run: a job the platform queues itself (a promotion's) is one. Its
+`runs_on` says which runners may take it, as selector terms
+(`repository:github/acme/app`; `ParseRunnerSelector` reads them), so
+whoever can start a runner where the terms say knows one is wanted. The
+related repository is the one the task runs for and the head revision the
+commit it runs at or works on, when its producer knows them.
 
 An **artifact** (the CDEvents subject; `Artifact` in the proto) is a product
 of a repository: a binary, a package, an image, known by its content

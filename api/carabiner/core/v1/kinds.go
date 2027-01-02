@@ -129,6 +129,15 @@ var eventSubjects = []subjectEvents{
 		related:    []RelatedKind{inRepository, headRevision},
 		predicates: []Predicate{Predicate_PREDICATE_QUEUED, Predicate_PREDICATE_STARTED, Predicate_PREDICATE_FINISHED},
 	},
+	// A task run's lifecycle: the repository it runs for and the revision
+	// it runs at. A task run need not belong to a pipeline run: a job the
+	// platform itself queues for a runner (a promotion's) is one, and a
+	// queued task run says which runners may take it (runs_on).
+	{
+		subject:    SubjectType_SUBJECT_TYPE_TASK_RUN,
+		related:    []RelatedKind{inRepository, headRevision},
+		predicates: []Predicate{Predicate_PREDICATE_QUEUED, Predicate_PREDICATE_STARTED, Predicate_PREDICATE_FINISHED},
+	},
 	// A change's lifecycle: its head and base revisions, the branches it
 	// comes from and goes to and, once merged, the merge revision.
 	{

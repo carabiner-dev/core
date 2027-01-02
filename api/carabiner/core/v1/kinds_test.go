@@ -362,6 +362,7 @@ func TestAttestableSubjects(t *testing.T) {
 			{Type: SubjectType_SUBJECT_TYPE_ARTIFACT, Role: SubjectRole_SUBJECT_ROLE_PUBLISHED_ARTIFACT},
 		},
 		SubjectType_SUBJECT_TYPE_PIPELINE_RUN: {own(SubjectType_SUBJECT_TYPE_PIPELINE_RUN), repository, rev(SubjectRole_SUBJECT_ROLE_HEAD)},
+		SubjectType_SUBJECT_TYPE_TASK_RUN:     {own(SubjectType_SUBJECT_TYPE_TASK_RUN), repository, rev(SubjectRole_SUBJECT_ROLE_HEAD)},
 		SubjectType_SUBJECT_TYPE_CHANGE: {
 			own(SubjectType_SUBJECT_TYPE_CHANGE), repository, rev(SubjectRole_SUBJECT_ROLE_HEAD),
 			branch(SubjectRole_SUBJECT_ROLE_SOURCE_BRANCH), branch(SubjectRole_SUBJECT_ROLE_TARGET_BRANCH),
@@ -490,5 +491,40 @@ func TestValidateEvent(t *testing.T) {
 	})
 	if !errors.As(err, &unexpected) {
 		t.Errorf("unspecified role: %v", err)
+	}
+}
+
+// A task run is queued, started and finished, and a queued one says which
+// runners may take it in terms a runner selector reads.
+func TestTaskRunKinds(t *testing.T) {
+	for _, p := range []Predicate{Predicate_PREDICATE_QUEUED, Predicate_PREDICATE_STARTED, Predicate_PREDICATE_FINISHED} {
+		if _, ok := LookupEventKind(&EventType{Subject: SubjectType_SUBJECT_TYPE_TASK_RUN, Predicate: p}); !ok {
+			t.Errorf("taskRun.%s is not a kind", PredicateName(p))
+		}
+	}
+	queued := &Event{
+		Type: &EventType{Subject: SubjectType_SUBJECT_TYPE_TASK_RUN, Predicate: Predicate_PREDICATE_QUEUED},
+		Subject: &Subject{Data: &Subject_TaskRun{TaskRun: &TaskRun{
+			Status: RunStatus_RUN_STATUS_QUEUED,
+			RunsOn: []string{"repository:github/acme/widgets"},
+		}}},
+		Related: []*RelatedSubject{
+			{Role: SubjectRole_SUBJECT_ROLE_IN_REPOSITORY, Type: SubjectType_SUBJECT_TYPE_REPOSITORY, Descriptor_: &ResourceDescriptor{Id: widgetsRepoID, Uri: widgetsRepoURI}},
+			{Role: SubjectRole_SUBJECT_ROLE_HEAD, Type: SubjectType_SUBJECT_TYPE_REVISION},
+		},
+	}
+	if err := ValidateEvent(queued); err != nil {
+		t.Fatalf("a queued task run is refused: %v", err)
+	}
+	// One that runs for no repository the platform knows is still told.
+	if err := ValidateEvent(&Event{Type: queued.GetType(), Subject: queued.GetSubject()}); err != nil {
+		t.Errorf("a queued task run with no related subjects: %v", err)
+	}
+	selector, err := ParseRunnerSelector(queued.GetSubject().GetTaskRun().GetRunsOn())
+	if err != nil {
+		t.Fatalf("reading runs_on: %v", err)
+	}
+	if !selector.ByPlace() || !slices.Equal(selector.Repositories, []string{"github/acme/widgets"}) {
+		t.Errorf("runs_on reads as %+v", selector)
 	}
 }
